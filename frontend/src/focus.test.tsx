@@ -18,12 +18,17 @@ const openSectionHint = {
 
 describe("focus never falls to the top of the page (WCAG 2.4.3)", () => {
   it("opening the section from a hint moves focus to the section's heading; closing it returns to the button", async () => {
-    server.api = fakeApi({ ...questionRoutes, "POST /attempts/9/hint": openSectionHint });
+    server.api = fakeApi({
+      ...questionRoutes, "POST /attempts/9/hint": openSectionHint,
+      "POST /attempts/9/answer": { outcome: "try_again", message: "Δεν πειράζει!", key_point: null, done: false,
+        proposal: null, new_milestones: [], offer_help: true },
+    });
     const { QuestionsScreen } = await import("./screens/Questions");
     const user = userEvent.setup();
     renderApp(<Routes><Route path="/sections/:id/questions" element={<QuestionsScreen />} /></Routes>, "/sections/1/questions");
-    await screen.findByLabelText("Γράψε την απάντησή σου με δικά σου λόγια");
-    await user.click(screen.getByRole("button", { name: /Βοήθεια/ }));
+    await user.type(await screen.findByLabelText("Γράψε την απάντησή σου με δικά σου λόγια"), "κάτι");
+    await user.click(screen.getByRole("button", { name: "Στείλε την απάντηση" }));
+    await user.click(await screen.findByRole("button", { name: "Πάμε να το δούμε μαζί" }));
     await user.click(await screen.findByRole("button", { name: "Άνοιξε την ενότητα" }));
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "Η επίδραση του μεγέθους" }));
     await user.click(screen.getByRole("button", { name: "Κλείσε την ενότητα" }));
@@ -44,14 +49,17 @@ describe("focus never falls to the top of the page (WCAG 2.4.3)", () => {
     expect(document.activeElement).toBe(send);
   });
 
-  it("«Αποθήκευση» of a new course stays focusable while saving", async () => {
-    server.api = fakeApi({ "POST /courses": () => new Promise(() => undefined) });
+  it("«Πρόσθεσε τα μαθήματα» stays focusable while saving", async () => {
+    server.api = fakeApi({
+      "GET /ekpa/courses": [{ ekpa_id: "stat101", name: "Στατιστική", icon: "chart", added: false, course_id: null }],
+      "POST /ekpa/courses": () => new Promise(() => undefined),
+    });
     const { NewCourse } = await import("./screens/Courses");
     const user = userEvent.setup();
     renderApp(<NewCourse />, "/courses/new");
-    await user.type(screen.getByLabelText("Πώς λέγεται το μάθημα;"), "Στατιστική");
-    await user.click(screen.getByRole("button", { name: "Αποθήκευση" }));
-    const save = await screen.findByRole("button", { name: /Αποθηκεύεται/ });
+    await user.click(await screen.findByRole("checkbox", { name: "Στατιστική" }));
+    await user.click(screen.getByRole("button", { name: "Πρόσθεσε τα μαθήματα" }));
+    const save = await screen.findByRole("button", { name: /Προστίθενται/ });
     expect(save.hasAttribute("disabled")).toBe(false);
     expect(save.getAttribute("aria-disabled")).toBe("true");
     expect(document.activeElement).toBe(save);

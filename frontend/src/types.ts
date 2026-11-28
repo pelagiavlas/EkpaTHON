@@ -171,6 +171,8 @@ export interface AnswerResult {
   done: boolean;
   proposal: Proposal | null;
   new_milestones: Milestone[];
+  /** «Πάμε να το δούμε μαζί»: help appears only after a wrong answer. */
+  offer_help?: boolean;
 }
 
 export interface Note {
@@ -233,6 +235,10 @@ export interface NextClass {
   start: string;
   end: string;
   room: string;
+  building: string;
+  floor: string;
+  /** How to get into the room: shown as small bubbles. */
+  access: ("step_free" | "ramp" | "elevator" | "stairs")[];
   phase: "before" | "during" | "later";
 }
 

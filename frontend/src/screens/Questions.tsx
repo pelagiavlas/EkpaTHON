@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, ChartColumn, ChevronRight, CircleCheck, CircleHelp, Flag, Footprints, HandHelping, Image as ImageIcon,
+  BookOpen, ChartColumn, ChevronRight, CircleCheck, CircleHelp, Footprints, HandHelping, Image as ImageIcon,
   Lightbulb, ListChecks, MapPin, PenLine, Save, Send, Users, Volume2, X,
 } from "lucide-react";
 import { api, errorText } from "../api";
@@ -16,6 +16,7 @@ import type {
 } from "../types";
 import { useLoad } from "../useLoad";
 import { ReviewLabel } from "./Feedback";
+import { StudyBreaks } from "../components/Breaks";
 
 type Phase = "intro" | "menu" | "keypoints" | "own" | "question" | "proposal" | "strategy" | "done";
 
@@ -238,6 +239,8 @@ function OneQuestion(props: {
   const [triedSentences, setTriedSentences] = useState<number[]>([]);
   const [foundSentence, setFoundSentence] = useState<number | null>(null);
   const [pickMessage, setPickMessage] = useState<string | null>(null);
+  // Help is not offered up front: «Πάμε να το δούμε μαζί» appears after a wrong answer that offers it.
+  const [helpOffered, setHelpOffered] = useState(false);
   const feedback = useRef<HTMLDivElement>(null);
   const answerBox = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
@@ -308,6 +311,7 @@ function OneQuestion(props: {
     try {
       const r = await api.post<AnswerResult>(`/attempts/${attemptId}/answer`, body);
       if (r.outcome === "try_again" && body.option_id !== undefined) setTried((t) => [...t, body.option_id!]);
+      if (r.offer_help) setHelpOffered(true);
       setResult(r);
       addMilestones(r.new_milestones);
       setError(null);
@@ -320,7 +324,7 @@ function OneQuestion(props: {
   const submitText = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) {
-      setError("Γράψε την απάντησή σου ή πάτησε «Βοήθεια».");
+      setError("Γράψε την απάντησή σου.");
       return;
     }
     send({ text });
@@ -470,32 +474,14 @@ function OneQuestion(props: {
             <ChevronRight aria-hidden="true" />
             {number < total ? "Επόμενη ερώτηση" : "Συνέχεια"}
           </button>
-        ) : selfChecking ? null : (
-          <>
-            <button type="button" className="btn btn-help" onClick={ask} aria-disabled={!attemptId || noHintsLeft} aria-describedby="help-note">
-              <HandHelping aria-hidden="true" />
-              Βοήθεια
-            </button>
-            <p id="help-note" className="help-count">
-              {searching
-                ? "Η βοήθεια σού δείχνει πού να ψάξεις στο κείμενο."
-                : explainHints.length < 4 ? `Υπάρχουν ακόμα ${4 - explainHints.length} υποδείξεις.` : "Είδες όλες τις υποδείξεις."}
-            </p>
-            {(tried.length > 0 || result?.outcome === "try_again") && (
-              <button type="button" className="btn" onClick={() => finishWith("explain")}>
-                <Lightbulb aria-hidden="true" />
-                Δείξε μου την εξήγηση
-              </button>
-            )}
-          </>
+        ) : selfChecking || !helpOffered || noHintsLeft ? null : (
+          <button type="button" className="btn btn-help" onClick={ask} aria-disabled={!attemptId}>
+            <HandHelping aria-hidden="true" />
+            Πάμε να το δούμε μαζί
+          </button>
         )}
       </div>
-      <p className="feedback-links">
-        <Link className="text-link" to={`${back}/report?question=${question.id}`}>
-          <Flag aria-hidden="true" />
-          Κάτι δεν μου φαίνεται σωστό
-        </Link>
-      </p>
+      <StudyBreaks />
     </Screen>
   );
 }

@@ -103,7 +103,7 @@ def test_students_see_ways_of_studying_not_level_numbers(setup):
     client, _, doc, sections = setup
     names = {s["level_name"] for s in doc["sections"]}
     assert names == {"Με πολλή υποστήριξη"}
-    for level, name in [(2, "Με λιγότερη υποστήριξη"), (3, "Από το πρωτότυπο"), (4, "Αυτόνομα")]:
+    for level, name in [(2, "Με λιγότερη υποστήριξη"), (4, "Αυτόνομα")]:
         assert set_level(client, sections["3.4"], level)["level_name"] == name
 
 
@@ -145,15 +145,15 @@ def test_wrong_answer_is_neutral_and_explanation_only_after_trying(setup):
     result = client.post(f"/api/attempts/{attempt}/answer", json={"option_id": wrong["id"]}).json()
     assert result["outcome"] == "try_again" and result["key_point"] is None
     assert "Λάθος" not in result["message"]
-    assert result["message"] == "Όχι ακόμα. Ζήτησε υπόδειξη ή δοκίμασε ξανά."
+    assert result["message"] == "Σχεδόν το βρήκες! Ήσουν τόσο κοντά. Δοκίμασε ξανά."
     assert client.post(f"/api/attempts/{attempt}/explain").json()["key_point"]
 
 
-# --- levels 3-4: hints that point into the ORIGINAL --------------------------------------
+# --- level 4: hints that point into the ORIGINAL --------------------------------------
 
-def test_level_3_hints_point_into_the_original_and_explain_nothing(setup):
+def test_level_4_hints_point_into_the_original_and_explain_nothing(setup):
     client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 4)
     _, q, attempt = start(client, sections["3.4"])
     assert q["mode"] == "open"
     a = client.post(f"/api/attempts/{attempt}/hint").json()
@@ -170,7 +170,7 @@ def test_level_3_hints_point_into_the_original_and_explain_nothing(setup):
 
 def test_picking_the_right_sentence_then_answering(setup):
     client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 4)
     _, _, attempt = start(client, sections["3.4"])
     for _ in range(3):
         hint = client.post(f"/api/attempts/{attempt}/hint").json()
@@ -186,7 +186,7 @@ def test_picking_the_right_sentence_then_answering(setup):
 
 def test_three_wrong_sentences_fall_back_to_level_2_hints_and_count_for_fading(setup, engine):
     client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 4)
     _, _, attempt = start(client, sections["3.4"])
     for _ in range(3):
         client.post(f"/api/attempts/{attempt}/hint")
@@ -215,7 +215,7 @@ def test_help_after_the_search_steps_falls_back(setup):
 
 def test_pick_needs_step_3(setup):
     client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 4)
     _, _, attempt = start(client, sections["3.4"])
     assert client.post(f"/api/attempts/{attempt}/pick", json={"sentence": 0}).status_code == 409
 
@@ -253,13 +253,13 @@ def test_declining_starts_counting_again(setup, rules_engine):
 
 def test_easy_text_used_often_brings_a_proposal_not_a_change(setup):
     client, _, _, sections = setup
-    set_level(client, sections["3.3"], 3)
+    set_level(client, sections["3.3"], 4)
     support = None
     for used in (True, False, True):
         visit = client.post(f"/api/sections/{sections['3.3']}/visits").json()["visit_id"]
         if used:
             support = client.post(f"/api/visits/{visit}/easy").json()
-    assert support["level"] == 3
+    assert support["level"] == 4
     assert support["proposal"]["reason"] == "easy_use" and support["proposal"]["to_level"] == 2
 
 
@@ -268,7 +268,7 @@ def test_settings_never_change_with_the_level(setup):
     chosen = {"fontScale": 1.5, "lineSpacing": 2.0, "highContrast": True, "colorTheme": "dark", "reducedMotion": True,
               "readAloud": True, "autoRead": False, "voiceRate": 0.7, "onboarded": True}
     client.put("/api/settings", json=chosen)
-    for level in (1, 2, 3, 4, 1):
+    for level in (1, 2, 4, 1):
         set_level(client, sections["3.4"], level)
         client.get(f"/api/sections/{sections['3.4']}/study")
         assert client.get("/api/settings").json() == chosen
@@ -314,11 +314,11 @@ def test_milestones_are_given_once(setup):
 
 def test_progress_shows_levels_per_section(setup):
     client, course, _, sections = setup
-    set_level(client, sections["3.2"], 3)
+    set_level(client, sections["3.2"], 4)
     answer_right(client, sections["3.1"], 0, hints=2)
     stats = client.get(f"/api/progress/{course['id']}").json()
     levels = {s["label"]: s["level"] for s in stats["chapters"][0]["sections"]}
-    assert levels["3.2 Η έννοια του διαστήματος εμπιστοσύνης"] == 3
+    assert levels["3.2 Η έννοια του διαστήματος εμπιστοσύνης"] == 4
     assert levels["3.1 Σημειακή εκτίμηση και δειγματοληπτικό σφάλμα"] == 1
     assert stats["days"][-1]["hints_per_question"] == 2
     assert stats["level_history"][0]["section"].startswith("3.2")
@@ -337,9 +337,9 @@ def test_supporter_sees_levels_not_answers_and_can_be_revoked(setup):
     assert client.get(f"/api/shared/{supporter['token']}").status_code == 404
 
 
-def test_strategy_question_at_level_3(setup):
+def test_strategy_question_at_level_2(setup):
     client, course, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 2)
     assert client.get(f"/api/sections/{sections['3.4']}/questions").json()["ask_strategy"] is True
     client.post(f"/api/courses/{course['id']}/strategy", json={"choice": "example"})
     last = client.get(f"/api/sections/{sections['3.4']}/questions").json()["last_strategy"]
@@ -362,10 +362,11 @@ def test_bkt_updates_after_each_answer(setup, engine):
 
 def test_self_checked_answers_do_not_update_bkt(setup, engine):
     client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 4)
     _, _, attempt = start(client, sections["3.4"])
-    client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν είμαι σίγουρος"})
-    client.post(f"/api/attempts/{attempt}/self-check", json={"close": True})
+    for _ in range(3):  # two more tries, then the key point and the self-check
+        client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν είμαι σίγουρος"})
+    assert client.post(f"/api/attempts/{attempt}/self-check", json={"close": True}).status_code == 200
     row = known(engine, "μέγεθος δείγματος")
     assert row is None or row.observations == 0
 
@@ -374,9 +375,10 @@ def test_after_the_key_point_is_shown_only_the_self_check_is_accepted(setup):
     """The self-check step shows the key point (the answer). From then on the student can
     only say if their answer was close: no new answer, hint or sentence pick."""
     client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
+    set_level(client, sections["3.4"], 4)
     _, _, attempt = start(client, sections["3.4"], 0)
-    shown = client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν είμαι σίγουρος"}).json()
+    for _ in range(3):  # two more tries, then the key point
+        shown = client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν είμαι σίγουρος"}).json()
     assert shown["outcome"] == "self_check" and shown["key_point"]
 
     assert client.post(f"/api/attempts/{attempt}/answer", json={"text": "μικραίνει"}).status_code == 409
@@ -387,16 +389,19 @@ def test_after_the_key_point_is_shown_only_the_self_check_is_accepted(setup):
     assert done.status_code == 200 and done.json()["done"] is True
 
 
-def test_bkt_proposes_less_support_when_every_concept_is_known(setup):
-    client, _, _, sections = setup
-    set_level(client, sections["3.4"], 3)
-    _, _, a = start(client, sections["3.4"], 0)
-    first = client.post(f"/api/attempts/{a}/answer", json={"text": "μικραίνει"}).json()
-    assert first["proposal"] is None  # one concept of two
-    _, _, b = start(client, sections["3.4"], 1)
-    second = client.post(f"/api/attempts/{b}/answer", json={"text": "μεγαλώνει"}).json()
-    assert second["proposal"]["reason"] == "known_up" and second["proposal"]["to_level"] == 4
-    assert client.get(f"/api/sections/{sections['3.4']}/support").json()["level"] == 3  # still a proposal
+def test_bkt_proposes_less_support_when_every_concept_is_known(setup, engine):
+    client, course, _, sections = setup
+    set_level(client, sections["3.4"], 2)
+    with Session(engine) as s:  # "επίπεδο εμπιστοσύνης" known from an earlier chapter
+        s.add(ConceptMastery(course_id=course["id"], concept="επίπεδο εμπιστοσύνης", p_known=0.97, observations=6))
+        s.commit()
+    first = None
+    for _ in range(3):  # "μέγεθος δείγματος", right without help each time
+        first = answer_right(client, sections["3.4"], 0)
+        if first["proposal"]:
+            break
+    assert first["proposal"]["reason"] == "known_up" and first["proposal"]["to_level"] == 4
+    assert client.get(f"/api/sections/{sections['3.4']}/support").json()["level"] == 2  # still a proposal
 
 
 def test_bkt_proposes_more_support_only_after_enough_answers(setup):

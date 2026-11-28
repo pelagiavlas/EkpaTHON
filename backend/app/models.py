@@ -185,6 +185,9 @@ class TimetableSlot(SQLModel, table=True):
     start: str  # "HH:MM"
     end: str
     room: str = ""
+    building: str = ""
+    floor: str = ""
+    access_json: str = "[]"  # how to get in: "step_free", "ramp", "elevator", "stairs"
 
 
 class SyllabusUnit(SQLModel, table=True):

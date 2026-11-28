@@ -51,7 +51,7 @@ class SupportOut(BaseModel):
 
 
 class LevelIn(BaseModel):
-    level: int = Field(ge=1, le=4)
+    level: Literal[1, 2, 4]  # «Από το πρωτότυπο» (3) was removed
     reason: Literal["proposal", "manual"] = "manual"
 
 
@@ -226,6 +226,7 @@ class AnswerOut(BaseModel):
     done: bool
     proposal: ProposalOut | None = None
     new_milestones: list[MilestoneOut] = []
+    offer_help: bool = False  # «Πάμε να το δούμε μαζί»: help appears only after a wrong answer
 
 
 class StrategyIn(BaseModel):
@@ -356,6 +357,9 @@ class NextClassOut(BaseModel):
     start: str
     end: str
     room: str
+    building: str = ""
+    floor: str = ""
+    access: list[Literal["step_free", "ramp", "elevator", "stairs"]] = []
     phase: Literal["before", "during", "later"]
 
 
@@ -387,6 +391,29 @@ class NewMaterialOut(BaseModel):
     course_name: str
     title: str
     added_on: date
+
+
+class EkpaCourseOut(BaseModel):
+    ekpa_id: str
+    name: str
+    icon: str
+    added: bool
+    course_id: int | None
+
+
+class CoursePick(BaseModel):
+    ekpa_id: str
+    icon: Literal[ICONS] = "book"  # type: ignore[valid-type]
+
+
+class CoursePicksIn(BaseModel):
+    courses: list[CoursePick] = Field(min_length=1)
+
+
+class DaySummaryOut(BaseModel):
+    minutes: int
+    questions: int
+    sections: int
 
 
 class TodayOut(BaseModel):

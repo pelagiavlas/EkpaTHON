@@ -2,7 +2,7 @@ import { Announcer } from "./announce";
 import { SectionPlace } from "./place";
 import { Route, Routes } from "react-router-dom";
 import { DemoFlagListener } from "./demo";
-import { Courses, NewCourse } from "./screens/Courses";
+import { Courses, NewCourse, RemoveCourse } from "./screens/Courses";
 import { TodayScreen } from "./screens/Today";
 import { CourseScreen, DeleteCourse } from "./screens/Course";
 import { UploadScreen } from "./screens/Upload";
@@ -34,6 +34,7 @@ export function App() {
         <Route path="/" element={<TodayScreen />} />
         <Route path="/courses" element={<Courses />} />
         <Route path="/courses/new" element={<NewCourse />} />
+        <Route path="/courses/remove" element={<RemoveCourse />} />
         <Route path="/courses/:id" element={<CourseScreen />} />
         <Route path="/courses/:id/upload" element={<UploadScreen />} />
         <Route path="/courses/:id/delete" element={<DeleteCourse />} />

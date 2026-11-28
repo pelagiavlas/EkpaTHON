@@ -91,8 +91,11 @@ def test_without_demo_the_real_clock():
 
 @pytest.fixture
 def demo(client, monkeypatch):
+    """The student has chosen both demo courses from their eClass list."""
     monkeypatch.delenv("DEMO_DATE", raising=False)
     monkeypatch.delenv("EKPA_PROVIDER", raising=False)
+    client.post("/api/ekpa/courses", params={"demo": True},
+                json={"courses": [{"ekpa_id": "stat101", "icon": "chart"}, {"ekpa_id": "psy210", "icon": "brain"}]})
     return client
 
 
@@ -100,10 +103,9 @@ def today(client, moment="before"):
     return client.get("/api/today", params={"demo": True, "moment": moment}).json()
 
 
-def test_sync_imports_courses_timetable_syllabus_and_parses_documents(demo):
-    first = demo.post("/api/ekpa/sync", params={"demo": True}).json()
+def test_choosing_imports_courses_timetable_syllabus_and_parses_documents(demo):
     again = demo.post("/api/ekpa/sync", params={"demo": True}).json()
-    assert first["new_documents"] == 2 and again["new_documents"] == 0
+    assert again["new_documents"] == 0  # the two PDFs came in with the choice, nothing twice
     courses = {c["name"]: c for c in demo.get("/api/courses").json()}
     assert set(courses) == {"Στατιστική", "Κοινωνική Ψυχολογία"} and courses["Στατιστική"]["from_eclass"]
     docs = demo.get(f"/api/courses/{courses['Στατιστική']['id']}/documents").json()

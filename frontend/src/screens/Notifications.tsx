@@ -1,12 +1,11 @@
 import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { Screen } from "../components/Screen";
+import { fullDateTime } from "../dates";
 import { Loading, Notice } from "../components/common";
 import type { AppNotification } from "../types";
 import { useLoad } from "../useLoad";
 
-// Full month names (WCAG 3.1.4).
-const when = new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 /** Every notification, newest first. Only inside the app: no push, no email. */
 export function NotificationsScreen() {
@@ -23,7 +22,7 @@ export function NotificationsScreen() {
               <Bell aria-hidden="true" className="course-icon" />
               <span className="card-body">
                 <span>{n.text}</span>
-                <span className="step-count">{when.format(new Date(n.created_at))}</span>
+                <span className="step-count">{fullDateTime(n.created_at)}</span>
                 <Link className="text-link" to={n.link}>Δες το<span className="sr-only">: {n.text}</span></Link>
               </span>
             </li>

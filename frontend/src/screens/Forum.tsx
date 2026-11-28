@@ -7,12 +7,12 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CircleCheck, MessageCircle, Plus, Send, UserRound } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
+import { fullDateTime } from "../dates";
 import { Loading, Notice } from "../components/common";
+import { OptionGroup } from "../components/OptionGroup";
 import type { ForumThread, ThreadSummary } from "../types";
 import { useLoad } from "../useLoad";
 
-// Full month names (WCAG 3.1.4).
-const when = new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 function ThreadList({ threads, to, waiting }: { threads: ThreadSummary[]; to: (id: number) => string; waiting: string }) {
   return (
@@ -69,7 +69,7 @@ function Conversation({ thread, you, replyLabel, send }: {
             <p className="post-author">
               {p.author === "student" ? <MessageCircle aria-hidden="true" /> : <UserRound aria-hidden="true" />}
               {p.author === you ? (you === "student" ? "Εσύ" : "Εσείς") : p.author === "student" ? "Ο φοιτητής" : p.author_name}
-              <span className="post-when"> · {when.format(new Date(p.created_at))}</span>
+              <span className="post-when"> · {fullDateTime(p.created_at)}</span>
             </p>
             <p className="post-text">{p.text}</p>
           </li>
@@ -114,6 +114,16 @@ export function ForumScreen() {
     </Screen>
   );
 }
+
+// Common questions about a section: one tap fills in the question, which can still be changed.
+// «Δεν ξέρω αυτή τη λέξη» and «Κάτι δεν μου φαίνεται σωστό» live here now.
+const COMMON = [
+  "Δεν καταλαβαίνω μια λέξη",
+  "Δεν καταλαβαίνω το παράδειγμα",
+  "Δεν καταλαβαίνω τον τύπο",
+  "Μπορείς να μου το εξηγήσεις αλλιώς;",
+  "Κάτι δεν μου φαίνεται σωστό",
+];
 
 export function NewThreadScreen() {
   const [search] = useSearchParams();
@@ -170,6 +180,8 @@ export function NewThreadScreen() {
     <Screen title="Νέα ερώτηση" back={sectionId ? `/sections/${sectionId}` : "/forum"}>
       {where && <p className="step-count">Για την ενότητα {where}</p>}
       <form onSubmit={submit} noValidate>
+        <OptionGroup legend="Συχνές ερωτήσεις" name="common" value={COMMON.includes(title) ? title : ""}
+          options={COMMON.map((q) => ({ value: q, label: q }))} onChange={(q) => setTitle(q)} />
         <div className="field">
           <label htmlFor="thread-title">Τι θέλεις να ρωτήσεις; (σύντομα)</label>
           <input id="thread-title" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} autoComplete="off"

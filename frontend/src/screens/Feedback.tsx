@@ -176,11 +176,12 @@ export function HelpScreen() {
                   <div className="card-body">
                     <span className="card-title">{c.name}</span>
                     {c.about && <span>{c.about}</span>}
+                    {c.phone && !c.about?.includes(c.phone) && <span>Τηλέφωνο: {c.phone}</span>}
                     <div className="actions actions-row">
                       {c.phone && (
-                        <a className="btn" href={`tel:${c.phone.replace(/\s+/g, "")}`}>
+                        <a className="btn btn-primary" href={`tel:${c.phone.replace(/\s+/g, "")}`}>
                           <Phone aria-hidden="true" />
-                          Τηλέφωνο: {c.phone}
+                          Κάλεσε<span className="sr-only"> το {c.phone}</span>
                         </a>
                       )}
                       {c.email && (

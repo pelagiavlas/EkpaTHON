@@ -144,6 +144,15 @@ async function api(path, method = "GET", body) {
 
 const setLevel = (sectionId, level) => api(`/sections/${sectionId}/level`, "POST", { level, reason: "manual" });
 
+/** A wrong answer earlier today (in another section), so the next one offers «Πάμε να το δούμε μαζί». */
+async function wrongAnswerToday(sectionId) {
+  await setLevel(sectionId, 1);
+  const q = (await api(`/sections/${sectionId}/questions`)).questions[0];
+  const { attempt_id } = await api(`/questions/${q.id}/attempts`, "POST");
+  const wrong = q.options.find((o) => o.id !== 0);
+  await api(`/attempts/${attempt_id}/answer`, "POST", { option_id: wrong.id });
+}
+
 async function run(theme, device) {
   const settings = await api("/settings");
   const colorTheme = theme === "soft" || theme === "dark" ? theme : "light";
@@ -219,6 +228,13 @@ async function run(theme, device) {
   await page.waitForFunction(() => sessionStorage.getItem("studybuddy-demo") === null);
   await go("/courses", "courses");
   await go("/courses/new", "new-course");
+  const firstFree = page.getByRole("checkbox").first();
+  if (await firstFree.count()) {
+    await firstFree.check();
+    await check(page, "new-course-picked", theme, device);
+  }
+  await go("/courses/remove", "remove-course");
+  await go("/courses/1/delete", "remove-course-confirm");
   await go("/courses/1", "course");
 
   // Upload: straight to the sections, no placement question.
@@ -248,15 +264,24 @@ async function run(theme, device) {
   }
   await page.goto(`${BASE}/sections/${sec["3.4"]}?demo=1`);
   const preview = page.getByRole("group", { name: "Δες την ενότητα με άλλο τρόπο μελέτης" });
-  await preview.getByRole("button", { name: "Από το πρωτότυπο" }).click();
-  await check(page, "study-preview-original", theme, device);
+  await preview.getByRole("button", { name: "Αυτόνομα" }).click();
+  await check(page, "study-preview-autonomous", theme, device);
   await page.goto(`${BASE}/?demo=0`);
   await page.waitForFunction(() => sessionStorage.getItem("studybuddy-demo") === null);
+  // No «Βοήθεια» up front. A wrong answer earlier today makes the next one «Δεν πειράζει!» with help.
+  await wrongAnswerToday(sec["3.1"]);
   await page.goto(`${BASE}/sections/${sec["3.4"]}/questions`);
-  await page.getByRole("button", { name: "Βοήθεια" }).waitFor();
-  await page.getByRole("button", { name: "Βοήθεια" }).click();
+  await page.getByRole("heading", { level: 1, name: /Ερώτηση 1/ }).waitFor();
+  if (await page.getByRole("button", { name: /Βοήθεια|Πάμε να το δούμε μαζί/ }).count()) {
+    problems.push(`[${device}/${theme}] question: υπάρχει βοήθεια πριν από λάθος απάντηση`);
+  }
+  await page.locator(".btn-option", { hasNotText: "Το διάστημα μικραίνει" }).first().click();
+  await page.getByText("Δεν πειράζει! Κάθε προσπάθεια σε βοηθάει να το καταλάβεις καλύτερα.").waitFor();
+  await focusLost("question λάθος απάντηση");
+  await check(page, "question-level1-never-mind", theme, device);
+  await page.getByRole("button", { name: "Πάμε να το δούμε μαζί" }).click();
   await page.getByText("Υπόδειξη 1 από 4").waitFor();
-  await page.getByRole("button", { name: "Βοήθεια" }).click();
+  await page.getByRole("button", { name: "Πάμε να το δούμε μαζί" }).click();
   await page.getByText("Υπόδειξη 2 από 4").waitFor();
   await check(page, "question-level1-hints", theme, device);
   await page.getByRole("button", { name: "Το διάστημα μικραίνει" }).click();
@@ -270,51 +295,54 @@ async function run(theme, device) {
   if (await yes.isVisible().catch(() => false)) {
     await check(page, "study-same-topic-proposal", theme, device);
     await yes.click();
-    await page.locator(".level", { hasText: "Από το πρωτότυπο" }).first().waitFor();
-  } else {
-    await setLevel(sec["3.2"], 3);
-    await page.reload();
+    await page.locator(".level", { hasText: "Με λιγότερη υποστήριξη" }).first().waitFor();
   }
-  await check(page, "study-level3-original-first", theme, device);
+  await setLevel(sec["3.2"], 4);
+  await page.reload();
+  await check(page, "study-level4-original-first", theme, device);
 
-  // --- Level 3 (3.2): hints point into the original; pick the sentence ------------------------
+  // --- Level 4 (3.2): after a wrong written answer, help points into the original -------------
   await page.goto(`${BASE}/sections/${sec["3.2"]}/questions`);
-  await page.getByRole("heading", { level: 1, name: /Πριν τις ερωτήσεις|Ερώτηση 1/ }).waitFor();
-  if (await page.getByRole("heading", { name: "Πριν τις ερωτήσεις" }).isVisible()) {
-    await page.getByRole("button", { name: "Συνέχεια στις ερωτήσεις" }).click();
-  }
-  await page.getByRole("button", { name: "Βοήθεια" }).waitFor();
+  await page.getByRole("button", { name: "Απάντησε σε ερωτήσεις" }).click();
+  await page.getByLabel("Γράψε την απάντησή σου με δικά σου λόγια").fill("δεν ξέρω");
+  await page.getByRole("button", { name: "Στείλε την απάντηση" }).click();
+  await page.getByRole("button", { name: "Πάμε να το δούμε μαζί" }).waitFor();
   for (const step of [1, 2, 3]) {
-    await page.getByRole("button", { name: "Βοήθεια" }).click();
+    await page.getByRole("button", { name: "Πάμε να το δούμε μαζί" }).click();
     await page.getByText(`Ψάξε στο κείμενο: βήμα ${step} από 3`).waitFor();
   }
-  await check(page, "question-level3-pick", theme, device);
+  await check(page, "question-level4-pick", theme, device);
   await page.locator(".sentence-btn").nth(1).click();
   await page.getByText("Δεν είναι αυτή.", { exact: false }).waitFor();
   await page.locator(".sentence-btn").nth(0).click();
   await page.getByText("Τη βρήκες. Τώρα απάντησε").waitFor();
-  await check(page, "question-level3-found", theme, device);
+  await check(page, "question-level4-found", theme, device);
   await page.getByLabel("Γράψε την απάντησή σου με δικά σου λόγια").fill("ένα εύρος τιμών");
   await page.getByRole("button", { name: "Στείλε την απάντηση" }).click();
   await page.getByText("Σωστά. Το βρήκες.").waitFor();
-  await check(page, "question-level3-answered", theme, device);
+  await check(page, "question-level4-answered", theme, device);
 
-  // --- Mentor feedback: «Κάτι δεν μου φαίνεται σωστό», «Δεν ξέρω αυτή τη λέξη», help -------------
-  await go(`/sections/${sec["3.4"]}/report`, "report");
-  await page.getByLabel("Μια εικόνα").check();
-  await page.getByRole("button", { name: "Στείλε" }).click();
-  await page.getByRole("heading", { level: 1, name: "Το στείλαμε" }).waitFor();
-  await check(page, "report-sent", theme, device);
-  await go(`/sections/${sec["3.4"]}/word`, "word");
-  await page.getByLabel("Ποια λέξη δεν ξέρεις;").fill("δείγματος");
-  await page.getByRole("button", { name: "Βρες την εξήγηση" }).click();
-  await page.locator(".notice-success").waitFor();
-  await page.getByLabel("Ποια λέξη δεν ξέρεις;").fill("ετερογένεια");
-  await page.getByRole("button", { name: "Βρες την εξήγηση" }).click();
-  await page.getByText("Θα την εξηγήσει άνθρωπος").waitFor();
-  await check(page, "word-explained-and-noted", theme, device);
-  await go(`/sections/${sec["3.4"]}`, "study-reported-label");
+  // --- A break, and stopping for the day: real dialogs, focus comes back ----------------------
+  await page.goto(`${BASE}/sections/${sec["3.4"]}`);
+  await page.getByRole("button", { name: "Χρειάζομαι διάλειμμα!" }).click();
+  const pause = page.getByRole("dialog", { name: "Χρειάζομαι διάλειμμα!" });
+  await pause.waitFor();
+  await page.getByRole("button", { name: "5 λεπτά", exact: true }).click();
+  await page.getByText("Το διάλειμμα τελειώνει στις", { exact: false }).waitFor();
+  await check(page, "break-dialog", theme, device);
+  await page.keyboard.press("Escape");
+  await pause.waitFor({ state: "detached" });
+  if (!(await page.evaluate(() => document.activeElement?.textContent?.includes("Χρειάζομαι διάλειμμα!")))) {
+    problems.push(`[${device}/${theme}] break: το focus δεν γύρισε στο κουμπί`);
+  }
+  await page.getByRole("button", { name: "Σταματάω για σήμερα" }).click();
+  await page.getByRole("dialog", { name: "Φοβερή δουλειά για σήμερα!" }).getByText("Χρόνος μελέτης", { exact: false }).waitFor();
+  await check(page, "stop-for-today", theme, device);
+  await page.getByRole("button", { name: "Θέλω να συνεχίσω" }).click();
+
   await go("/help", "help");
+  const call = page.getByRole("link", { name: "Κάλεσε το 116111" });
+  if ((await call.getAttribute("href").catch(() => null)) !== "tel:116111") problems.push(`[${device}/${theme}] help: λείπει το «Κάλεσε» για το 116111`);
 
   // --- Step 7: the review queue (a supporter) and «Απαντήσεις από ανθρώπους» on «Σήμερα» --------
   const reviewer = await api("/supporters", "POST", { name: "Ελεγκτής" });
@@ -394,7 +422,7 @@ async function run(theme, device) {
 
   // --- Accessibility settings are the same at every support level ------------------------------
   const looks = [];
-  for (const level of [1, 2, 3, 4]) {
+  for (const level of [1, 2, 4]) {
     await setLevel(sec["3.4"], level);
     await page.goto(`${BASE}/sections/${sec["3.4"]}`);
     await page.getByRole("heading", { level: 1 }).waitFor();
@@ -445,17 +473,10 @@ async function run(theme, device) {
     if (!details.enough_days && (charted || !(await page.getByText("Μάζεψε λίγες ακόμα μέρες για να δεις γράφημα").count()))) {
       problems.push(`[${device}/${theme}] progress ${c.name}: με λιγότερες από 4 μέρες πρέπει να έχει μόνο την πρόταση, όχι γράφημα`);
     }
-    const sections = details.chapters.flatMap((ch) => ch.sections);
-    const levelsText = await page.locator(".section-levels").allInnerTexts();
-    if (sections.some((s) => !s.started) && !levelsText.join(" ").includes("Δεν ξεκίνησε ακόμα")) {
-      problems.push(`[${device}/${theme}] progress ${c.name}: οι ενότητες χωρίς προσπάθεια δεν λένε «Δεν ξεκίνησε ακόμα»`);
-    }
-    if (sections.some((s) => s.label === "Εισαγωγή") && !levelsText.join(" ").includes("Εισαγωγή")) {
-      problems.push(`[${device}/${theme}] progress ${c.name}: η εισαγωγή του κεφαλαίου δεν λέγεται «Εισαγωγή»`);
-    }
-    const changes = page.locator("details.level-changes > summary", { hasText: "Δες τις αλλαγές" });
+    if (await page.getByText("Τρόπος μελέτης σε κάθε ενότητα").count()) problems.push(`[${device}/${theme}] progress ${c.name}: έμεινε ο «Τρόπος μελέτης σε κάθε ενότητα»`);
+    const changes = page.locator("details.level-changes > summary", { hasText: "Πορεία μελέτης" });
     if (details.level_history.length) {
-      if (!(await changes.count())) problems.push(`[${device}/${theme}] progress ${c.name}: το ιστορικό δεν είναι κλειστό πίσω από «Δες τις αλλαγές»`);
+      if (!(await changes.count())) problems.push(`[${device}/${theme}] progress ${c.name}: το ιστορικό δεν είναι κλειστό πίσω από «Πορεία μελέτης»`);
       else {
         await changes.click();
         await check(page, `progress-course-${c.id}-changes`, theme, device);
@@ -477,7 +498,7 @@ async function run(theme, device) {
   await page.getByRole("radio", { name: "Πιο αργά" }).check();
   await check(page, "settings-voice-chosen", theme, device);
   const kept = await page.evaluate(() => localStorage.getItem("studybuddy-voice"));
-  if (!kept?.includes("test-stefanos") || !kept.includes("0.8")) problems.push(`[${device}/${theme}] settings-voice: η επιλογή δεν κρατήθηκε (${kept})`);
+  if (!kept?.includes("test-stefanos") || !kept.includes("0.7")) problems.push(`[${device}/${theme}] settings-voice: η επιλογή δεν κρατήθηκε (${kept})`);
   await page.evaluate(() => localStorage.removeItem("studybuddy-voice"));
   // Without a Greek voice: the message, and no «Άκου» that would read with the wrong pronunciation.
   const silent = await (await voices(await browser.newContext({ viewport, locale: "el-GR" }), false)).newPage();
@@ -605,7 +626,7 @@ async function layout() {
   const forced = await (await greekVoice(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR", forcedColors: "active" }))).newPage();
   const study = paths.find(([, n]) => n === "study")[0];
   await forced.goto(`${BASE}${study}`);
-  await forced.getByRole("button", { name: "Εύκολο κείμενο" }).waitFor();
+  await forced.getByRole("button", { name: "Έξυπνο κείμενο" }).waitFor();
   await check(forced, "study-forced-colors", "forced", "phone");
   const toggles = await forced.evaluate(() => {
     const look = (el) => {
@@ -618,7 +639,7 @@ async function layout() {
     return on && off ? { on: look(on), off: look(off) } : null;
   });
   if (!toggles || (!toggles.on.tick && JSON.stringify(toggles.on) === JSON.stringify(toggles.off))) {
-    problems.push(`[forced colors] study: το επιλεγμένο «Εύκολο κείμενο/Πρωτότυπο» μοιάζει με το άλλο`);
+    problems.push(`[forced colors] study: το επιλεγμένο «Έξυπνο κείμενο/Πρωτότυπο» μοιάζει με το άλλο`);
   }
   const steps = await forced.evaluate(() => {
     const on = document.querySelector(".step-on"), off = document.querySelector(".step-off");

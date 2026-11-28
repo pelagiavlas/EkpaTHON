@@ -1,15 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronRight, CircleCheck, Flag, Info, TrendingDown } from "lucide-react";
+import { ChevronRight, CircleCheck, Info, TrendingDown } from "lucide-react";
 import { Screen } from "../components/Screen";
-import { ConceptList, CourseIcon, LEVELS, LevelSteps, Loading, Notice } from "../components/common";
+import { fullDate, onDate } from "../dates";
+import { ConceptList, CourseIcon, Loading, Notice } from "../components/common";
 import { useSettings } from "../settings";
-import type { CourseProgress, CourseSummary, Milestone, Progress } from "../types";
+import type { CourseProgress, CourseSummary, Progress } from "../types";
 import { useLoad } from "../useLoad";
 
-// Full month names, never "24 Νοε" (WCAG 3.1.4).
-const dayFmt = new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "long" });
-const fullFmt = new Intl.DateTimeFormat("el-GR", { weekday: "long", day: "numeric", month: "long" });
+// Every date: day, date, month, year (WCAG 3.1.4), from dates.ts.
 const num = (x: number) => x.toLocaleString("el-GR", { maximumFractionDigits: 1 });
 
 /** Plain words instead of decimals (WCAG 3.1.5): "περίπου 1 υπόδειξη σε κάθε ερώτηση".
@@ -20,7 +19,8 @@ export function aboutHints(x: number): string {
   if (n === 0) return x === 0 ? "καμία υπόδειξη" : "σχεδόν καμία υπόδειξη";
   return `${about}${n} ${n === 1 ? "υπόδειξη" : "υποδείξεις"} σε κάθε ερώτηση`;
 }
-const AboutHints = (x: number) => aboutHints(x).replace(/^./, (c) => c.toUpperCase());
+const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+const AboutHints = (x: number) => cap(aboutHints(x));
 
 /** Daily bars: hints per question. One series, so no legend. Every word is HTML, so it grows with the
  *  letter-size setting (WCAG 1.4.4); the SVG has only lines and bars. Hovering shows a day; the table
@@ -84,22 +84,22 @@ function DailyChart({ course }: { course: CourseProgress }) {
         </svg>
         {tip && (
           <div className="tooltip" ref={tipBox} style={{ left: tipLeft }}>
-            <strong>{dayFmt.format(new Date(tip.day))}</strong>
+            <strong>{fullDate(tip.day)}</strong>
             <span>{AboutHints(tip.hints_per_question)}</span>
             <span>{tip.questions} ερωτήσεις</span>
           </div>
         )}
       </div>
       <p className="chart-axis" aria-hidden="true">
-        <span>{dayFmt.format(new Date(days[0].day))}</span>
-        <span>{dayFmt.format(new Date(days[days.length - 1].day))}</span>
+        <span>{fullDate(days[0].day)}</span>
+        <span>{fullDate(days[days.length - 1].day)}</span>
       </p>
       <p id={`chart-summary-${course.id}`} className="chart-summary">
-        Στις {dayFmt.format(new Date(days[0].day))}: {aboutHints(days[0].hints_per_question)}.
-        {" "}Στις {dayFmt.format(new Date(days[days.length - 1].day))}: {aboutHints(days[days.length - 1].hints_per_question)}.
+        {cap(onDate(days[0].day))}: {aboutHints(days[0].hints_per_question)},
+        {" "}ενώ {onDate(days[days.length - 1].day)}: {aboutHints(days[days.length - 1].hints_per_question)}.
       </p>
       <details className="table-view">
-        <summary>Δες τα νούμερα σε πίνακα</summary>
+        <summary className="btn">Δες τα νούμερα σε πίνακα</summary>
         <table>
           <caption className="sr-only">Υποδείξεις ανά ερώτηση, κάθε μέρα</caption>
           <thead>
@@ -108,7 +108,7 @@ function DailyChart({ course }: { course: CourseProgress }) {
           <tbody>
             {days.map((d) => (
               <tr key={d.day}>
-                <th scope="row">{fullFmt.format(new Date(d.day))}</th>
+                <th scope="row">{fullDate(d.day)}</th>
                 <td>{d.questions}</td>
                 <td>{num(d.hints_per_question)}</td>
               </tr>
@@ -132,48 +132,13 @@ function SimulatedBanner() {
 
 // --- /progress: one sentence for all courses, the latest milestone, one card per course ------
 
-function Milestones({ milestones }: { milestones: Milestone[] }) {
-  if (!milestones.length) return null;
-  const [latest, ...rest] = milestones;
-  return (
-    <section className="panel" aria-labelledby="milestones-title">
-      <h2 id="milestones-title" className="with-icon">
-        <Flag aria-hidden="true" />
-        Το πιο πρόσφατο ορόσημο
-      </h2>
-      <p>{dayFmt.format(new Date(latest.created_at))}: {latest.text}</p>
-      {rest.length > 0 && (
-        <details className="all-milestones">
-          <summary>Δες όλα τα ορόσημα</summary>
-          <ul className="history">
-            {rest.map((m) => (
-              <li key={m.key}>
-                <Flag aria-hidden="true" />
-                {dayFmt.format(new Date(m.created_at))}: {m.text}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
-  );
-}
-
-function CourseCard({ course, to, impersonal }: { course: CourseSummary; to: string; impersonal: boolean }) {
-  const less = course.message.includes("λιγότερη");
+function CourseCard({ course, to }: { course: CourseSummary; to: string }) {
   return (
     <section className="panel course-progress" aria-labelledby={`course-${course.id}`}>
       <h2 id={`course-${course.id}`} className="with-icon">
         <CourseIcon name={course.icon} />
         {course.name}
       </h2>
-      <p className="with-icon">
-        {less ? <TrendingDown aria-hidden="true" /> : <Info aria-hidden="true" />}
-        <span>{course.message}</span>
-      </p>
-      {course.concepts_total > 0 && (
-        <p>{impersonal ? "Ξέρει" : "Ξέρεις"} {course.concepts_known} από τις {course.concepts_total} έννοιες.</p>
-      )}
       <Link className="btn" to={to}>
         Δες λεπτομέρειες για το μάθημα {course.name}
         <ChevronRight aria-hidden="true" />
@@ -182,14 +147,13 @@ function CourseCard({ course, to, impersonal }: { course: CourseSummary; to: str
   );
 }
 
-function ProgressBody({ data, detailsPath, impersonal = false }: { data: Progress; detailsPath: (id: number) => string; impersonal?: boolean }) {
+function ProgressBody({ data, detailsPath }: { data: Progress; detailsPath: (id: number) => string }) {
   return (
     <>
       {data.simulated && <SimulatedBanner />}
-      <p className="lead">{data.message}</p>
-      {!impersonal && <Milestones milestones={data.milestones} />}
+      <p className="bubble lead">{data.message}</p>
       {data.courses.map((c) => (
-        <CourseCard key={c.id} course={c} to={detailsPath(c.id)} impersonal={impersonal} />
+        <CourseCard key={c.id} course={c} to={detailsPath(c.id)} />
       ))}
     </>
   );
@@ -237,36 +201,20 @@ function CourseDetails({ course, impersonal = false }: { course: CourseProgress;
         </>
       )}
 
-      <h2>Τρόπος μελέτης σε κάθε ενότητα</h2>
-      {course.chapters.map((ch) => (
-        <div key={ch.title} className="chapter-levels">
-          <p className="chapter-title">{ch.title}</p>
-          <ul className="section-levels">
-            {ch.sections.map((s) => (
-              <li key={s.id}>
-                <span className="section-name">{s.label}</span>
-                {s.started ? <LevelSteps level={s.level} compact /> : <span className="not-started">Δεν ξεκίνησε ακόμα</span>}
+      {course.level_history.length > 0 && (
+        <details className="level-changes">
+          <summary className="btn">Πορεία μελέτης</summary>
+          <ul className="history">
+            {course.level_history.map((h) => (
+              <li key={`${h.at}-${h.section}`}>
+                <CircleCheck aria-hidden="true" />
+                {fullDate(h.at)}, {h.section}: {h.to_level > h.from_level
+                  ? (impersonal ? "προχώρησε ένα βήμα" : "προχώρησες ένα βήμα")
+                  : (impersonal ? "το πήρε πιο σιγά, για να το δει πιο προσεκτικά" : "το πήρες πιο σιγά, για να το δεις πιο προσεκτικά")}
               </li>
             ))}
           </ul>
-        </div>
-      ))}
-
-      {course.level_history.length > 0 && (
-        <>
-          <h2>Αλλαγές στον τρόπο μελέτης</h2>
-          <details className="level-changes">
-            <summary>Δες τις αλλαγές</summary>
-            <ul className="history">
-              {course.level_history.map((h) => (
-                <li key={`${h.at}-${h.section}`}>
-                  <CircleCheck aria-hidden="true" />
-                  {dayFmt.format(new Date(h.at))}, {h.section}: από «{LEVELS[h.from_level].name}» σε «{LEVELS[h.to_level].name}»
-                </li>
-              ))}
-            </ul>
-          </details>
-        </>
+        </details>
       )}
     </>
   );
@@ -310,7 +258,7 @@ export function SharedProgress() {
       </p>
       {error && <Notice tone="calm" live>{error}</Notice>}
       {!data && !error && <Loading />}
-      {data && <ProgressBody data={data} detailsPath={(id) => `/shared/${token}/progress/${id}`} impersonal />}
+      {data && <ProgressBody data={data} detailsPath={(id) => `/shared/${token}/progress/${id}`} />}
     </Screen>
   );
 }

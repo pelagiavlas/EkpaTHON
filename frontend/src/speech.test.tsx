@@ -97,6 +97,13 @@ describe("the chosen voice", () => {
     expect(pickVoice([], "ms-stefanos")).toBeNull();
   });
 
+  it("an older saved speed becomes the nearest new one", () => {
+    localStorage.setItem(VOICE_KEY, JSON.stringify({ voiceURI: "x", rate: 0.8 }));
+    expect(readVoicePrefs().rate).toBe(0.7);
+    localStorage.setItem(VOICE_KEY, JSON.stringify({ voiceURI: "x", rate: 1.2 }));
+    expect(readVoicePrefs().rate).toBe(1.3);
+  });
+
   it("reads safe defaults when storage fails or holds something odd", () => {
     const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("private mode"); });
     expect(readVoicePrefs()).toEqual({ voiceURI: null, rate: 1 });
@@ -107,13 +114,13 @@ describe("the chosen voice", () => {
 
   it("uses the first Greek voice, with no error, when the saved voice is missing", async () => {
     synth.voices = [SAMANTHA, MELINA, STEFANOS];
-    localStorage.setItem(VOICE_KEY, JSON.stringify({ voiceURI: "gone-voice", rate: 1.2 }));
+    localStorage.setItem(VOICE_KEY, JSON.stringify({ voiceURI: "gone-voice", rate: 1.3 }));
     const user = userEvent.setup();
     renderApp(<Screen title="Δείγμα">x</Screen>);
     await user.click(await screen.findByRole("button", { name: "Άκου" }));
     await wait();
     expect(synth.said[0].voice?.name).toBe("Melina");
-    expect(synth.said[0].rate).toBe(1.2);
+    expect(synth.said[0].rate).toBe(1.3);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
@@ -180,8 +187,8 @@ describe("Settings → Φωνή", () => {
     await user.click(screen.getByRole("radio", { name: "Πιο αργά" }));
     await user.click(screen.getByRole("button", { name: "Δοκίμασε την ταχύτητα" }));
     await wait();
-    expect(synth.said.at(-1)!.rate).toBe(0.8);
-    expect(JSON.parse(localStorage.getItem(VOICE_KEY)!).rate).toBe(0.8);
+    expect(synth.said.at(-1)!.rate).toBe(0.7); // clearly slower than «Κανονικά» (1.0)
+    expect(JSON.parse(localStorage.getItem(VOICE_KEY)!).rate).toBe(0.7);
   });
 });
 

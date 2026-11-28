@@ -4,7 +4,7 @@ import json
 import os
 import random
 import re
-from datetime import datetime
+from datetime import date, datetime, time
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
@@ -198,7 +198,7 @@ def questions(section_id: int, exam: bool = False, session: Session = Depends(ge
     last = session.exec(
         select(StrategyNote).where(StrategyNote.course_id == course.id).order_by(StrategyNote.created_at.desc())
     ).first()
-    ask = level == 3 and not exam
+    ask = level == 2 and not exam
     return QuestionsOut(
         section_id=section.id, course_id=course.id, level=level, exam=exam, questions=out, ask_strategy=ask,
         last_strategy=LastStrategy(choice=last.choice, label=STRATEGY_LABELS[last.choice]) if last and ask else None,
@@ -376,6 +376,21 @@ def _finish(session: Session, attempt: Attempt, correct: bool) -> tuple:
     return proposal, milestones
 
 
+def _wrong(session: Session, attempt: Attempt) -> AnswerOut:
+    """The first wrong answer of the day: «Σχεδόν το βρήκες!». Every later one: «Δεν πειράζει!» and help."""
+    today = datetime.combine(date.today(), time.min)
+    earlier = attempt.wrong_tries > 0 or session.exec(
+        select(Attempt.id).where(Attempt.id != attempt.id, Attempt.wrong_tries > 0, Attempt.started_at >= today)
+    ).first() is not None
+    attempt.wrong_tries += 1
+    session.add(attempt)
+    session.commit()
+    if attempt.mode == "exam":
+        return AnswerOut(outcome="try_again", message=answers.TRY_AGAIN, key_point=None, done=False)
+    return AnswerOut(outcome="try_again", message=answers.NEVER_MIND if earlier else answers.NEARLY,
+                     key_point=None, done=False, offer_help=earlier)
+
+
 @router.post("/attempts/{attempt_id}/answer", response_model=AnswerOut)
 def answer(attempt_id: int, body: AnswerIn, session: Session = Depends(get_session)):
     attempt, question, content = _open_attempt(session, attempt_id)
@@ -395,18 +410,17 @@ def answer(attempt_id: int, body: AnswerIn, session: Session = Depends(get_sessi
             proposal, ms = _finish(session, attempt, True)
             return AnswerOut(outcome="correct", message=answers.CORRECT, key_point=content.key_point, done=True,
                              proposal=proposal, new_milestones=ms)
-        attempt.wrong_tries += 1
-        session.add(attempt)
-        session.commit()
-        return AnswerOut(outcome="try_again", message=answers.TRY_AGAIN, key_point=None, done=False)
+        return _wrong(session, attempt)
 
     text = (body.text or "").strip()
     if not text:
-        raise HTTPException(422, "Γράψε την απάντησή σου ή πάτησε «Βοήθεια».")
+        raise HTTPException(422, "Γράψε την απάντησή σου.")
     if answers.matches_open_answer(content, text):
         proposal, ms = _finish(session, attempt, True)
         return AnswerOut(outcome="correct", message=answers.CORRECT, key_point=content.key_point, done=True,
                          proposal=proposal, new_milestones=ms)
+    if attempt.mode != "exam" and attempt.wrong_tries < answers.WRITTEN_TRIES:
+        return _wrong(session, attempt)
     attempt.awaiting_self_check = True
     session.add(attempt)
     session.commit()

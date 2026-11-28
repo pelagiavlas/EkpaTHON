@@ -10,6 +10,7 @@ from app.config import load_config
 from app.learning import bkt
 from app.learning.fading import (
     LEVEL_NAMES, MAX_LEVEL, MIN_LEVEL, PROPOSAL_MESSAGES, SEARCH_FROM_LEVEL, Outcome, easy_text_proposal, propose,
+    step, valid,
 )
 from app.models import (
     Attempt, ConceptMastery, Course, Document, LevelChange, Milestone, Section, SectionSupport, Visit,
@@ -23,7 +24,7 @@ MILESTONES = {
     "first_original": "Πρώτη ενότητα που διάβασες από το πρωτότυπο κείμενο.",
     "first_no_help": "Πρώτη σωστή απάντηση χωρίς καμία βοήθεια.",
     "first_found_sentence": "Πρώτη φορά που βρήκες την πρόταση στο κείμενο χωρίς εξήγηση.",
-    "first_level3": "Πρώτη ενότητα που μελετάς «Από το πρωτότυπο».",
+    "first_level3": "Πρώτη ενότητα που μελετάς «Από το πρωτότυπο».",  # old level, only for saved milestones
     "first_level4": "Πρώτη ενότητα που μελετάς «Αυτόνομα».",
     "first_exam": "Πρώτη εξάσκηση σαν στις εξετάσεις.",
 }
@@ -91,7 +92,7 @@ def support_out(sup: SectionSupport, milestones: list[MilestoneOut] | None = Non
 
 
 def _propose(sup: SectionSupport, to_level: int, reason: str) -> None:
-    sup.proposal_to = max(MIN_LEVEL, min(MAX_LEVEL, to_level))
+    sup.proposal_to = valid(max(MIN_LEVEL, min(MAX_LEVEL, to_level)))
     sup.proposal_reason = reason
 
 
@@ -174,7 +175,7 @@ def update_proposal(session: Session, section_id: int, concept: str | None = Non
         direction = propose(sup.level, outcomes, config.fading)
         reasons = {"up": "fading_up", "down": "fading_down"}
     if direction:
-        _propose(sup, sup.level + (1 if direction == "up" else -1), reasons[direction])
+        _propose(sup, step(sup.level, 1 if direction == "up" else -1), reasons[direction])
     elif sup.proposal_reason in ("fading_up", "fading_down", "known_up", "concept_down"):
         sup.proposal_to = sup.proposal_reason = None
     session.add(sup)
@@ -182,7 +183,7 @@ def update_proposal(session: Session, section_id: int, concept: str | None = Non
 
 
 def check_easy_use(session: Session, section_id: int) -> SectionSupport:
-    """Levels 3-4: the Easy-to-Read text is used often -> offer one level back."""
+    """Level 4: the Easy-to-Read text is used often -> offer one level back."""
     fading = load_config().fading
     sup = support(session, section_id)
     visits = session.exec(
@@ -190,15 +191,14 @@ def check_easy_use(session: Session, section_id: int) -> SectionSupport:
         .order_by(Visit.created_at)
     ).all()
     if sup.proposal_to is None and easy_text_proposal(sup.level, [v.used_easy for v in visits], fading):
-        _propose(sup, sup.level - 1, "easy_use")
+        _propose(sup, step(sup.level, -1), "easy_use")
         session.add(sup)
     return sup
 
 
 def propose_known_concepts(session: Session, section: Section, course_id: int) -> None:
     """New section whose concepts the student already knows (from earlier chapters):
-    OFFER less support, never apply it. Offered level = the lowest of the highest levels
-    at which each concept was practised (at least one step up)."""
+    OFFER one step less support, never apply it."""
     cfg = load_config().bkt
     concepts = section_concepts(section)
     if not concepts:
@@ -206,12 +206,8 @@ def propose_known_concepts(session: Session, section: Section, course_id: int) -
     rows = [mastery(session, course_id, c, create=False) for c in concepts]
     if not all(r is not None and r.p_known > cfg.up_threshold for r in rows):
         return
-    reached = []
-    for c in concepts:
-        levels = session.exec(select(Attempt.level).where(Attempt.course_id == course_id, Attempt.concept == c)).all()
-        reached.append(max(levels, default=1))
     sup = support(session, section.id)
-    _propose(sup, max(2, min(reached)), "known_start")
+    _propose(sup, step(sup.level, +1), "known_start")
     session.add(sup)
 
 
@@ -233,7 +229,7 @@ def concept_out(row: ConceptMastery) -> ConceptOut:
 
 def set_level(session: Session, section_id: int, level: int, reason: str) -> list[MilestoneOut]:
     sup = support(session, section_id)
-    level = max(MIN_LEVEL, min(MAX_LEVEL, level))
+    level = valid(min(MAX_LEVEL, level))
     if reason == "proposal" and sup.proposal_reason:
         reason = sup.proposal_reason
     if level != sup.level:
@@ -243,8 +239,6 @@ def set_level(session: Session, section_id: int, level: int, reason: str) -> lis
     sup.window_start = datetime.now()
     session.add(sup)
     new = []
-    if level >= 3:
-        new += award(session, "first_level3", section_id)
     if level == 4:
         new += award(session, "first_level4", section_id)
     return new
@@ -403,16 +397,16 @@ def course_concepts(session: Session, course_id: int) -> list[str]:
     return [c for doc in _docs(session, course_id) for s in _sections(session, doc) for c in section_concepts(s)]
 
 
-def _course_message(session: Session, course: Course, today: date, impersonal: bool) -> str:
+def _course_message(session: Session, course: Course, today: date, impersonal: bool, scope: str | None = None) -> str:
     weeks = weeks_for(finished_attempts(session, course.id), today)
     return progress_message(weeks[0].hints_per_question, weeks[1].hints_per_question, weeks[1].questions,
-                            impersonal, scope="Σε αυτό το μάθημα")
+                            impersonal, scope=scope)
 
 
 def course_summary(session: Session, course: Course, today: date, impersonal: bool = False) -> CourseSummary:
     known, total = concept_summary(session, course.id, course_concepts(session, course.id))
     return CourseSummary(id=course.id, name=course.name, icon=course.icon,
-                         message=_course_message(session, course, today, impersonal),
+                         message=_course_message(session, course, today, impersonal, scope="Σε αυτό το μάθημα"),
                          concepts_known=known, concepts_total=total)
 
 

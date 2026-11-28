@@ -50,6 +50,10 @@ class EkpaProvider(ABC):
     def courses(self) -> list[EkpaCourse]:
         """The courses the student is enrolled in."""
 
+    def room(self, name: str) -> dict | None:
+        """Building, floor and how to get in ("step_free", "ramp", "elevator", "stairs"), if known."""
+        return None
+
     @abstractmethod
     def timetable(self) -> list[EkpaSlot]:
         """Weekly timetable: day, time and room of every class."""

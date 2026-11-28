@@ -1,15 +1,15 @@
 """Support levels and fading rules, per SECTION (never a label for the person).
 
-Four support levels. They change only the learning support, never the
-accessibility settings (font, spacing, contrast, voice, motion):
+Three support levels (numbered 1, 2 and 4; the old level 3 «Από το πρωτότυπο» was removed).
+They change only the learning support, never the accessibility settings (font, spacing,
+contrast, voice, motion):
   1 Πλήρης βοήθεια     - Easy-to-Read in small parts, a picture and an example for every idea,
                          terms explained in the text, questions with 2 choices
   2 Καθοδηγούμενη      - Easy-to-Read in bigger parts, pictures only for hard ideas,
                          a term is explained when tapped, questions with 3 choices
-  3 Ψάχνω στο κείμενο  - the original first (Easy-to-Read one tap away), glossary on request,
-                         open questions, hints that point into the original text
   4 Αυτονομία          - the original without additions; the student writes the key points
-                         or an own question; help only on request
+                         or an own question; open questions with hints that point into the
+                         original text; help only on request
 
 The rules only PROPOSE a change. The student decides.
 """
@@ -18,15 +18,26 @@ from dataclasses import dataclass
 
 from app.config import FadingConfig
 
+LEVELS = (1, 2, 4)
 MIN_LEVEL = 1
 MAX_LEVEL = 4
-SEARCH_FROM_LEVEL = 3  # from this level on, hints send the student into the original text
+SEARCH_FROM_LEVEL = 3  # from this level on (that is, at 4), hints send the student into the original text
 LEVEL_NAMES = {
     1: "Με πολλή υποστήριξη",
     2: "Με λιγότερη υποστήριξη",
-    3: "Από το πρωτότυπο",
     4: "Αυτόνομα",
 }
+
+
+def valid(level: int) -> int:
+    """The nearest level that exists, never with less support: 3 -> 2."""
+    return max(l for l in LEVELS if l <= max(level, MIN_LEVEL))
+
+
+def step(level: int, direction: int) -> int:
+    """One level up (+1, less support) or down (-1, more support)."""
+    i = LEVELS.index(valid(level)) + direction
+    return LEVELS[max(0, min(len(LEVELS) - 1, i))]
 
 
 @dataclass
@@ -68,7 +79,7 @@ def propose(level: int, outcomes: list[Outcome], cfg: FadingConfig) -> str | Non
 
 
 def easy_text_proposal(level: int, visits_used_easy: list[bool], cfg: FadingConfig) -> bool:
-    """Levels 3-4: the Easy-to-Read text was opened in most recent visits -> offer one level back."""
+    """Level 4: the Easy-to-Read text was opened in most recent visits -> offer one level back."""
     if level < SEARCH_FROM_LEVEL:
         return False
     recent = visits_used_easy[-cfg.easy_window:]
@@ -78,7 +89,7 @@ def easy_text_proposal(level: int, visits_used_easy: list[bool], cfg: FadingConf
 PROPOSAL_MESSAGES = {
     "fading_up": "Σε αυτή την ενότητα τα καταφέρνεις όλο και πιο πολύ χωρίς βοήθεια. Θες να δοκιμάσεις με λιγότερη υποστήριξη;",
     "fading_down": "Αυτή η ενότητα θέλει τώρα λίγο περισσότερη βοήθεια. Θες περισσότερη υποστήριξη;",
-    "easy_use": "Φαίνεται ότι σε βοηθά το Εύκολο κείμενο. Θες να το βλέπεις από την αρχή;",
+    "easy_use": "Φαίνεται ότι σε βοηθά το Έξυπνο κείμενο. Θες να το βλέπεις από την αρχή;",
     "known_up": "Τις έννοιες αυτής της ενότητας φαίνεται ότι τις ξέρεις. Θες να δοκιμάσεις με λιγότερη υποστήριξη;",
     "concept_down": "Μια έννοια αυτής της ενότητας θέλει λίγη ακόμα δουλειά. Θες περισσότερη υποστήριξη;",
     "known_start": "Ξέρεις ήδη τις έννοιες αυτής της ενότητας από προηγούμενα κεφάλαια. Θες να ξεκινήσεις με λιγότερη υποστήριξη;",

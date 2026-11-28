@@ -23,6 +23,9 @@ class MockEkpaProvider(EkpaProvider):
     def courses(self) -> list[EkpaCourse]:
         return [EkpaCourse(c["id"], c["name"], c.get("icon", "book")) for c in self.data["courses"]]
 
+    def room(self, name: str) -> dict | None:
+        return self.data.get("rooms", {}).get(name)
+
     def timetable(self) -> list[EkpaSlot]:
         return [EkpaSlot(s["course"], s["weekday"], s["start"], s["end"], s["room"]) for s in self.data["timetable"]]
 

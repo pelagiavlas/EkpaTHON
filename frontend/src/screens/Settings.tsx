@@ -79,7 +79,6 @@ export function SettingsText() {
           { value: 2, label: "Περισσότερος" },
           { value: 2.4, label: "Πολύς" },
         ]} />
-      <p className="preview">Δείγμα: Ρωτάς λίγους ανθρώπους. Αυτοί λέγονται δείγμα. Από αυτούς βγαίνουν συμπεράσματα για όλους.</p>
       {status}
     </Screen>
   );

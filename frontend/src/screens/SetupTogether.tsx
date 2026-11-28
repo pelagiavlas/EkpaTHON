@@ -15,7 +15,6 @@ import { NO_GREEK_VOICE, RateChoice } from "./Settings";
 import type { Supporter } from "../types";
 
 const STEPS = 4;
-const SAMPLE = "Ρωτάμε λίγους ανθρώπους. Αυτοί λέγονται δείγμα.";
 type Colours = "light" | "soft" | "dark" | "contrast";
 
 export function SetupTogether() {
@@ -73,7 +72,6 @@ export function SetupTogether() {
             { value: 1.5, label: "Πολύ μεγάλα" },
             { value: 1.75, label: "Τεράστια" },
           ]} />
-        <p className="preview">Δείγμα: {SAMPLE}</p>
         {nextButton}
       </Screen>
     );
@@ -92,7 +90,6 @@ export function SetupTogether() {
             { value: "dark", label: "Σκούρα: σκούρο γκρι φόντο, ανοιχτά γράμματα" },
             { value: "contrast", label: "Έντονη αντίθεση: μαύρο φόντο, άσπρα και κίτρινα γράμματα" },
           ]} />
-        <p className="preview">Δείγμα: {SAMPLE}</p>
         {nextButton}
       </Screen>
     );
@@ -172,11 +169,11 @@ function SupporterStep({ back, onNext, count }: { back: string | (() => void); o
   };
 
   return (
-    <Screen title="Θες αυτός ο άνθρωπος να βλέπει την πρόοδό σου;" back={back} hideNav>
+    <Screen title="Θες ένας άνθρωπος να βλέπει την πρόοδό σου;" back={back} hideNav>
       {count}
       <ul className="plain-list">
         <li>Θα βλέπει μόνο τον τρόπο μελέτης κάθε ενότητας και πόση βοήθεια χρειάστηκες.</li>
-        <li>Θα βλέπει ό,τι στέλνεις με το «Κάτι δεν μου φαίνεται σωστό», τις λέξεις που ρωτάς και τις ερωτήσεις που του γράφεις, για να τα ελέγξει και να απαντήσει.</li>
+        <li>Θα βλέπει μόνο τις λέξεις που ζητάς και τις ερωτήσεις σου, για να μπορεί να τα ελέγξει και να σου απαντήσει.</li>
         <li>Δεν θα βλέπει τις απαντήσεις σου. Μπορείς να σταματήσεις την πρόσβαση όποτε θέλεις.</li>
       </ul>
       {!made && (

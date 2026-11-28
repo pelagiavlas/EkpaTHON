@@ -2,7 +2,7 @@
 
 Story (support level per SECTION):
 - Statistics, chapters 1-2 (simulated): help per question falls from ~2.8 to ~0.4 and
-  sections climb 1 -> 2 -> 3, every change accepted by the student.
+  sections climb 1 -> 2 -> 4 («Αυτόνομα»), every change accepted by the student.
 - Chapter 2 already covered two topics that come back in the demo PDF (chapter 3):
   "Σημειακή εκτίμηση και δειγματοληπτικό σφάλμα" and "Η έννοια του διαστήματος εμπιστοσύνης".
   Knowledge tracing (BKT) knows those concepts, so after the live upload 3.1 and 3.2 get a
@@ -52,17 +52,17 @@ STATISTICS_DAYS = [
     (13, "1.1", 1, 2.8, 2), (12, "1.2", 1, 2.6, 2), (10, "1.1", 1, 2.0, 1),
     (9, "1.2", 1, 1.8, 1), (8, "1.1", 2, 1.4, 1),
     (6, "2.1", 1, 1.2, 1), (5, "2.2", 1, 1.0, 0), (4, "2.1", 2, 0.6, 0),
-    (3, "2.2", 2, 0.5, 0), (2, "2.2", 3, 0.3, 0), (1, "2.1", 3, 0.4, 0),
+    (3, "2.2", 2, 0.5, 0), (2, "2.2", 4, 0.3, 0), (1, "2.1", 4, 0.4, 0),
 ]
 # (section, days ago, from, to): proposals the student accepted, in the evening of that day
 STATISTICS_LEVELS = [
-    ("1.1", 10, 1, 2), ("1.2", 9, 1, 2), ("2.1", 6, 1, 2), ("2.2", 5, 1, 2), ("2.1", 4, 2, 3), ("2.2", 3, 2, 3),
+    ("1.1", 10, 1, 2), ("1.2", 9, 1, 2), ("2.1", 6, 1, 2), ("2.2", 5, 1, 2), ("2.1", 4, 2, 4), ("2.2", 3, 2, 4),
 ]
 PSYCHOLOGY = {"Κεφάλαιο 1: Εισαγωγή": [
     ("1.1", "Τι είναι η κοινωνική ψυχολογία", ["κοινωνική επιρροή", "ομάδα"]),
     ("1.2", "Στάσεις και συμπεριφορά", ["στάση", "συμπεριφορά"]),
 ]}
-OPTIONS_AT_LEVEL = {1: 2, 2: 3, 3: 0, 4: 0}  # level 1: two choices, 2: three, 3-4: open questions
+OPTIONS_AT_LEVEL = {1: 2, 2: 3, 4: 0}  # level 1: two choices, 2: three, 4: open questions
 PSYCHOLOGY_DAYS = [(3, "1.1", 1, 2.6, 2), (1, "1.2", 1, 2.3, 1)]
 
 
@@ -99,7 +99,7 @@ def add_days(session: Session, course: Course, sections: dict[str, Section], day
         for i, help_count in enumerate(spread(round(mean_help * QUESTIONS_PER_DAY), QUESTIONS_PER_DAY)):
             start = at(days_ago, 17, i * 6)
             is_wrong = i >= QUESTIONS_PER_DAY - wrong
-            search = level >= 3  # at level 3 the help is "look in the original", not explanations
+            search = level >= 3  # at level 4 the help is "look in the original", not explanations
             session.add(Attempt(
                 section_id=section.id, course_id=course.id, document_id=section.document_id, level=level,
                 hints_used=0 if search else help_count, search_steps=help_count if search else 0,
@@ -151,6 +151,7 @@ def seed(session: Session) -> None:
 
     # Courses, timetable and syllabus come from (simulated) eClass.
     provider = demo_provider()
+    ekpa.add_courses(session, provider, [("stat101", "chart"), ("psy210", "brain")])  # the student's choice
     courses = ekpa.sync_structure(session, provider)
     stats, psych = courses["stat101"], courses["psy210"]
     stats.created_at, psych.created_at = at(14, 10), at(4, 10)
@@ -168,7 +169,7 @@ def seed(session: Session) -> None:
         support.level = to_level
         support.window_start = at(days_ago, 21)
         session.add(support)
-    session.add(Milestone(key="first_level3", section_id=stats_sections["2.1"].id, seen=True,
+    session.add(Milestone(key="first_level4", section_id=stats_sections["2.1"].id, seen=True,
                           created_at=at(4, 21), simulated=True))
     session.add(StrategyNote(course_id=stats.id, choice="example", created_at=at(1, 18)))
     trace_knowledge(session)

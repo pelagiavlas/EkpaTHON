@@ -157,3 +157,9 @@ def test_an_explained_word_is_found_next_time_and_tells_the_student(client, sect
     assert [n["kind"] for n in news] == ["word"] and "ετερογένεια" in news[0]["text"]
     client.post("/api/notifications/read")
     assert client.get("/api/notifications").json() == []
+
+
+def test_the_european_helpline_for_children_and_young_people_is_there(client):
+    line = next(c for c in client.get("/api/help").json()["contacts"] if c["phone"] == "116111")
+    assert line["name"] == "Ευρωπαϊκή Γραμμή Υποστήριξης Παιδιών και Νέων - Χαμόγελο του Παιδιού"
+    assert "116111" in line["about"]

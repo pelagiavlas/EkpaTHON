@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { BookOpen, Check, ChevronRight, Circle, CircleCheck, FileText, Pencil, Trash2, Upload, X } from "lucide-react";
 import { useClock } from "../demo";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
-import { LEVELS, LevelSteps, Loading, Notice } from "../components/common";
+import { LEVEL_ORDER, LEVELS, LevelSteps, Loading, Notice } from "../components/common";
 import type { Chapter, Course, Plan } from "../types";
 import { useLoad } from "../useLoad";
 
 export function CourseScreen() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // Opened from «Σήμερα» (or another screen that says so): «Πίσω» goes back there, not to the list.
+  const from = (useLocation().state as { from?: string } | null)?.from;
   const course = useLoad<Course>(`/courses/${id}`);
   const chapters = useLoad<Chapter[]>(`/courses/${id}/documents`);
   const c = course.data;
 
   return (
-    <Screen title={c?.name ?? "Μάθημα"} back="/courses" listen={c ? [{ text: `${c.name}. ${c.chapters} κεφάλαια.` }] : undefined}>
+    <Screen title={c?.name ?? "Μάθημα"} back={from ? () => navigate(-1) : "/courses"} listen={c ? [{ text: `${c.name}. ${c.chapters} κεφάλαια.` }] : undefined}>
       {course.error && <Notice tone="error" live>{course.error}</Notice>}
       {!c && !course.error && <Loading />}
       {c && (
@@ -47,10 +49,6 @@ export function CourseScreen() {
               <Upload aria-hidden="true" />
               Ανέβασε PDF
             </button>
-            <Link className="text-link danger-link" to={`/courses/${c.id}/delete`}>
-              <Trash2 aria-hidden="true" />
-              Σβήσε το μάθημα
-            </Link>
           </div>
         </>
       )}
@@ -63,7 +61,7 @@ export function LevelChoice({ value, onChange }: { value: number; onChange: (n: 
     <fieldset className="field">
       <legend>Διάλεξε τρόπο μελέτης</legend>
       <div className="radio-cards">
-        {[1, 2, 3, 4].map((n) => (
+        {LEVEL_ORDER.map((n) => (
           <label key={n} className={`radio-card ${value === n ? "is-on" : ""}`}>
             <input type="radio" name="level" value={n} checked={value === n} onChange={() => onChange(n)} />
             <span>
@@ -93,14 +91,14 @@ export function DeleteCourse() {
   };
 
   return (
-    <Screen title="Σβήσιμο μαθήματος" back={`/courses/${id}`}>
+    <Screen title="Σβήσιμο μαθήματος" back="/courses/remove">
       <Notice tone="calm">
         <p>Θέλεις σίγουρα να σβήσεις το μάθημα «{course?.name}»;</p>
         <p>Θα σβηστούν τα PDF, οι απαντήσεις και η πρόοδος του μαθήματος. Αυτό δεν γυρίζει πίσω.</p>
       </Notice>
       {error && <Notice tone="error" live>{error}</Notice>}
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => navigate(`/courses/${id}`)}>
+        <button type="button" className="btn btn-primary" onClick={() => navigate("/courses")}>
           <X aria-hidden="true" />
           Όχι, κράτα το
         </button>
@@ -137,7 +135,7 @@ function TeachingPlan({ courseId }: { courseId: number }) {
 
   return (
     <section className="panel" aria-labelledby="plan-title">
-      <h2 id="plan-title">Πού είναι η διδασκαλία</h2>
+      <h2 id="plan-title">Σημεία διδασκαλίας</h2>
       {plan.teaching ? (
         <p>
           <strong>Στο μάθημα:</strong> {plan.teaching.title} (εβδομάδα {plan.teaching.week}).{" "}

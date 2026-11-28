@@ -21,11 +21,18 @@ const synth = (): SpeechSynthesis | null =>
 
 export const VOICE_KEY = "studybuddy-voice";
 export const TRY_PHRASE = "Γεια σου. Έτσι θα ακούς τα κείμενα.";
+// Far enough apart to hear the difference (0.8 sounded almost like 1.0).
 export const RATES = [
-  { value: 0.8, label: "Πιο αργά" },
+  { value: 0.7, label: "Πιο αργά" },
   { value: 1, label: "Κανονικά" },
-  { value: 1.2, label: "Πιο γρήγορα" },
+  { value: 1.3, label: "Πιο γρήγορα" },
 ];
+
+/** A saved speed from before (0.8, 1.2) becomes the nearest one there is now. */
+function nearestRate(rate: unknown): number {
+  if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0.5 || rate > 2) return 1;
+  return RATES.reduce((best, r) => (Math.abs(r.value - rate) < Math.abs(best - rate) ? r.value : best), 1);
+}
 
 export interface VoicePrefs {
   voiceURI: string | null;
@@ -57,7 +64,7 @@ export function readVoicePrefs(): VoicePrefs {
     const saved = JSON.parse(localStorage.getItem(VOICE_KEY) ?? "{}");
     return {
       voiceURI: typeof saved.voiceURI === "string" ? saved.voiceURI : null,
-      rate: RATES.some((r) => r.value === saved.rate) ? saved.rate : 1,
+      rate: nearestRate(saved.rate),
     };
   } catch {
     return { voiceURI: null, rate: 1 };

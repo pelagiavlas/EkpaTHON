@@ -26,34 +26,34 @@ export function CourseIcon({ name }: { name: string }) {
 export const LEVELS: Record<number, { name: string; description: string }> = {
   1: {
     name: "Με πολλή υποστήριξη",
-    description: "Εύκολο κείμενο σε μικρά κομμάτια, με εικόνα και παράδειγμα. Οι δύσκολες λέξεις εξηγούνται μέσα στο κείμενο. Ερωτήσεις με 2 επιλογές.",
+    description: "Έξυπνο κείμενο σε μικρά κομμάτια, με εικόνα και παράδειγμα. Οι δύσκολες λέξεις εξηγούνται μέσα στο κείμενο. Ερωτήσεις με 2 επιλογές.",
   },
   2: {
     name: "Με λιγότερη υποστήριξη",
-    description: "Εύκολο κείμενο σε μεγαλύτερα κομμάτια. Εικόνες μόνο στα δύσκολα. Πατάς μια λέξη για να δεις τι σημαίνει. Ερωτήσεις με 3 επιλογές.",
+    description: "Έξυπνο κείμενο σε μεγαλύτερα κομμάτια. Εικόνες μόνο στα δύσκολα. Πατάς μια λέξη για να δεις τι σημαίνει. Ερωτήσεις με 3 επιλογές.",
   },
-  3: {
-    name: "Από το πρωτότυπο",
-    description: "Πρώτα το πρωτότυπο κείμενο. Το Εύκολο κείμενο είναι ένα πάτημα μακριά. Γράφεις την απάντηση. Οι υποδείξεις σού δείχνουν πού να ψάξεις.",
-  },
+  // 3 («Από το πρωτότυπο») was removed: the levels are 1, 2 and 4.
   4: {
     name: "Αυτόνομα",
     description: "Το πρωτότυπο κείμενο, χωρίς προσθήκες. Γράφεις τα βασικά σημεία ή μια δική σου ερώτηση. Βοήθεια μόνο όταν τη ζητήσεις.",
   },
 };
 
+/** The levels in order, for lists and the staircase picture. */
+export const LEVEL_ORDER = [1, 2, 4];
+
 /** Support level shown with text AND a staircase picture (never colour alone). */
 export function LevelSteps({ level, compact = false }: { level: number; compact?: boolean }) {
   return (
     <div className="level">
       <svg className="level-steps" viewBox="0 0 64 40" aria-hidden="true">
-        {[1, 2, 3, 4].map((n) => (
+        {LEVEL_ORDER.map((n, i) => (
           <rect
             key={n}
-            x={(n - 1) * 16 + 1}
-            y={40 - n * 10}
-            width={14}
-            height={n * 10}
+            x={i * 21 + 1}
+            y={40 - (i + 1) * 13}
+            width={19}
+            height={(i + 1) * 13}
             rx={2}
             className={n <= level ? "step-on" : "step-off"}
           />

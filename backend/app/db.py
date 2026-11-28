@@ -3,7 +3,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import inspect, text
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BACKEND_DIR / ".env")  # CONTENT_PROVIDER, ANTHROPIC_API_KEY, ... (never committed)
@@ -47,7 +47,27 @@ def init_db(bind=engine) -> list[tuple[str, str]]:
     from app import models  # noqa: F401  (registers tables)
 
     SQLModel.metadata.create_all(bind)
-    return add_missing_columns(bind)
+    added = add_missing_columns(bind)
+    _remove_level_3(bind)
+    return added
+
+
+def _remove_level_3(bind) -> None:
+    """«Από το πρωτότυπο» (level 3) was removed: such sections move to 2 (never less support
+    without asking), and a waiting proposal to 3 means one step from where the section is now."""
+    from app.learning.fading import step, valid
+    from app.models import SectionSupport
+
+    with Session(bind) as session:
+        for sup in session.exec(select(SectionSupport).where((SectionSupport.level == 3) | (SectionSupport.proposal_to == 3))):
+            old = sup.level
+            sup.level = valid(old)
+            if sup.proposal_to == 3:
+                sup.proposal_to = None if old == 3 else step(sup.level, +1 if old < 3 else -1)
+            if sup.proposal_to == sup.level:
+                sup.proposal_to = sup.proposal_reason = None
+            session.add(sup)
+        session.commit()
 
 
 def get_session():

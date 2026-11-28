@@ -12,7 +12,9 @@ from app.ekpa.clock import current_time, demo_enabled
 from app.models import ClassConfirmation, Course, SyllabusUnit
 from app.routers.courses import get_or_404
 from app.routers.study import load_questions
-from app.schemas import ConfirmIn, ConfirmOut, PlanOut, TeachingIn, TodayOut
+from app.schemas import (
+    ConfirmIn, ConfirmOut, CoursePicksIn, DaySummaryOut, EkpaCourseOut, PlanOut, TeachingIn, TodayOut,
+)
 
 router = APIRouter(tags=["eClass & today"])
 
@@ -45,6 +47,38 @@ def sync_now(demo: bool = False, moment: str | None = None, session: Session = D
     except NotImplementedError as err:
         raise HTTPException(503, str(err))
     return {"new_documents": len(docs)}
+
+
+def _provider(session: Session, demo: bool, moment: str | None):
+    now, _ = app_now(session, demo, moment)
+    try:
+        return get_ekpa_provider(now.date())
+    except NotImplementedError as err:
+        raise HTTPException(503, str(err))
+
+
+@router.get("/ekpa/courses", response_model=list[EkpaCourseOut])
+def ekpa_courses(demo: bool = False, moment: str | None = None, session: Session = Depends(get_session)):
+    """The student's eClass courses: they choose which ones come into the app."""
+    return ekpa.offered_courses(session, _provider(session, demo, moment))
+
+
+@router.post("/ekpa/courses", response_model=list[EkpaCourseOut])
+def choose_ekpa_courses(body: CoursePicksIn, demo: bool = False, moment: str | None = None,
+                        session: Session = Depends(get_session)):
+    provider = _provider(session, demo, moment)
+    try:
+        ekpa.add_courses(session, provider, [(p.ekpa_id, p.icon) for p in body.courses])
+    except KeyError:
+        raise HTTPException(404, "Αυτό το μάθημα δεν υπάρχει στο eClass.")
+    ekpa.sync(session, provider)
+    return ekpa.offered_courses(session, provider)
+
+
+@router.get("/today/summary", response_model=DaySummaryOut)
+def day_summary(session: Session = Depends(get_session)):
+    """«Σταματάω για σήμερα»: what the student did today."""
+    return ekpa.day_summary(session, date.today())
 
 
 @router.get("/today", response_model=TodayOut)

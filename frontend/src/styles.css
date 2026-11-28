@@ -1360,13 +1360,13 @@ h3 > svg {
   color: var(--muted);
   font-size: 0.95rem;
 }
-/* Four items must fit on a phone, also with large letters (WCAG 1.4.10 reflow). */
+/* Five items must fit on a phone, also with large letters (WCAG 1.4.10 reflow). */
 .bottomnav {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .bottomnav a {
   font-size: 0.8rem;
-  padding: 0.35rem 0.15rem;
+  padding: 0.35rem 0.05rem;
   text-align: center;
   overflow-wrap: anywhere;
   hyphens: auto;
@@ -1539,3 +1539,147 @@ h2 {
   margin: 0;
 }
 
+
+/* ---- 29 Νοεμβρίου: bubbles, breaks, courses from eClass ---- */
+
+/* The week in one sentence, as a speech bubble (text colours stay at 7:1 in every theme). */
+.bubble {
+  position: relative;
+  margin: 1rem 0 1.75rem;
+  padding: 1rem 1.25rem;
+  background: var(--primary-soft);
+  border: 2px solid var(--primary);
+  border-radius: 1.25rem;
+  font-weight: 700;
+}
+.bubble::after {
+  content: "";
+  position: absolute;
+  left: 2rem;
+  bottom: -0.8rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  background: var(--primary-soft);
+  border-right: 2px solid var(--primary);
+  border-bottom: 2px solid var(--primary);
+  transform: rotate(45deg);
+}
+
+/* How to get into the room: small rounded labels, word first (the icon is decoration). */
+.bubbles {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.bubble-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-weight: 700;
+}
+.bubble-chip svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* «Δες τα νούμερα σε πίνακα», «Πορεία μελέτης»: they look like buttons. */
+summary.btn {
+  list-style: none;
+  width: fit-content;
+  max-width: 100%;
+}
+summary.btn::-webkit-details-marker {
+  display: none;
+}
+summary.btn::before {
+  content: "▸";
+  margin-right: 0.4rem;
+}
+details[open] > summary.btn::before {
+  content: "▾";
+}
+
+/* Breaks and stopping for the day. */
+.study-breaks {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 2px solid var(--border-soft);
+}
+.modal {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 3px solid var(--border);
+  border-radius: 16px;
+}
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.modal h2 {
+  margin-top: 0;
+}
+.modal .notice {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+}
+.day-summary {
+  padding-left: 1.25rem;
+}
+.tip svg {
+  flex: none;
+}
+
+/* New course: the student's eClass courses, a tick and a symbol for each. */
+.eclass-courses {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.eclass-course {
+  padding: 0.75rem;
+  border: 2px solid var(--border-soft);
+  border-radius: 12px;
+}
+.eclass-course .check-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 44px;
+  font-weight: 700;
+}
+.eclass-course .check-card input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+.icon-choice {
+  margin-top: 0.75rem;
+}
+.muted {
+  color: var(--muted);
+  font-weight: 600;
+}
+.eclass-course .muted {
+  display: block;
+}
+
+@media (forced-colors: active) {
+  .bubble,
+  .bubble::after,
+  .bubble-chip,
+  .modal {
+    border-color: CanvasText;
+  }
+}

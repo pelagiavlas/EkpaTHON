@@ -177,7 +177,7 @@ def test_a_new_chapter_says_what_is_already_known_and_from_where(new_chapter):
 def test_yes_starts_those_sections_with_less_support(client, new_chapter):
     doc = client.post(f"/api/documents/{new_chapter['id']}/known-start", json={"accept": True}).json()
     levels = {s["number"]: s["level"] for s in doc["sections"]}
-    assert (levels["3.1"], levels["3.2"], levels["3.3"], levels["3.4"]) == (3, 3, 1, 1)
+    assert (levels["3.1"], levels["3.2"], levels["3.3"], levels["3.4"]) == (2, 2, 1, 1)
     assert doc["known_start"] is None
 
 
@@ -186,3 +186,17 @@ def test_no_keeps_everything_as_it_is(client, new_chapter):
     assert {s["level"] for s in doc["sections"]} == {1}
     assert not any(s["has_proposal"] for s in doc["sections"]) and doc["known_start"] is None
     assert client.get(f"/api/documents/{new_chapter['id']}").json()["known_start"] is None
+
+
+def test_the_details_page_does_not_name_the_course_again(client, engine, stats):
+    course, sections = stats
+    add_attempt(engine, course["id"], sections["3.1"], days_ago=9, hints=2)
+    add_attempt(engine, course["id"], sections["3.1"], days_ago=1, hints=1)
+    message = client.get(f"/api/progress/{course['id']}").json()["message"]
+    assert message == "Αυτή την εβδομάδα χρειάστηκες περίπου τη μισή βοήθεια από την προηγούμενη."
+
+
+def test_the_easy_text_is_called_smart_text():
+    from app.learning.fading import PROPOSAL_MESSAGES
+
+    assert "Έξυπνο κείμενο" in PROPOSAL_MESSAGES["easy_use"] and "Εύκολο" not in PROPOSAL_MESSAGES["easy_use"]

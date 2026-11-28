@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { BookA, Check, MessageCircle, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Flag, Info, PenLine, Sparkles } from "lucide-react";
+import { Check, MessageCircle, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Info, PenLine, Sparkles } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, paginate, visibleBlocks } from "../components/Blocks";
-import { LevelSteps, LEVELS, Loading, Notice } from "../components/common";
+import { LEVEL_ORDER, LevelSteps, LEVELS, Loading, Notice } from "../components/common";
 import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
 import { LevelChoice } from "./Course";
 import { sectionLabel } from "./Chapter";
 import { ReviewLabel } from "./Feedback";
+import { StudyBreaks } from "../components/Breaks";
 import { ToggleButton } from "../components/OptionGroup";
 import { useSettings } from "../settings";
 import type { Milestone, Study, Support } from "../types";
@@ -24,7 +25,7 @@ export function levelView(level: number) {
     pictureLevel: Math.min(level, 2), // level 1: every picture, level 2+: hard ideas only
     maxTexts: level <= 1 ? 3 : 6,
     visualEndsPage: level <= 1,
-    glossary: level === 4 ? ("none" as const) : level === 3 ? ("closed" as const) : ("open" as const),
+    glossary: level === 4 ? ("none" as const) : ("open" as const),
   };
 }
 
@@ -128,11 +129,11 @@ function StudySection({ id }: { id: string }) {
 
           {demo && <LevelPreview value={preview} real={realLevel} onChange={(l) => { setPreview(l); setMode(null); setPage(0); }} />}
 
-          {/* "Εύκολο κείμενο" is always here, at every level, in the same place. */}
+          {/* "Έξυπνο κείμενο" is always here, at every level, in the same place. */}
           <div className="toggle" role="group" aria-label="Πώς θέλεις να δεις το κείμενο">
             <ToggleButton pressed={shown === "easy"} onClick={() => switchMode("easy")}>
               <Sparkles aria-hidden="true" />
-              Εύκολο κείμενο
+              Έξυπνο κείμενο
             </ToggleButton>
             <ToggleButton pressed={shown === "original"} onClick={() => switchMode("original")}>
               <FileText aria-hidden="true" />
@@ -194,26 +195,13 @@ function StudySection({ id }: { id: string }) {
               </button>
             )}
           </div>
-          <ul className="plain-list feedback-links">
-            <li>
-              <Link className="text-link" to={`/sections/${id}/word`}>
-                <BookA aria-hidden="true" />
-                Δεν ξέρω αυτή τη λέξη
-              </Link>
-            </li>
-            <li>
-              <Link className="text-link" to={`/sections/${id}/report`}>
-                <Flag aria-hidden="true" />
-                Κάτι δεν μου φαίνεται σωστό
-              </Link>
-            </li>
-            <li>
-              <Link className="text-link" to={`/forum/new?section=${id}`}>
-                <MessageCircle aria-hidden="true" />
-                Ρώτα κάποιον για αυτή την ενότητα
-              </Link>
-            </li>
-          </ul>
+          <p className="feedback-links">
+            <Link className="text-link" to={`/forum/new?section=${id}`}>
+              <MessageCircle aria-hidden="true" />
+              Ρώτα κάποιον για αυτή την ενότητα
+            </Link>
+          </p>
+          <StudyBreaks />
         </>
       )}
     </Screen>
@@ -230,7 +218,7 @@ function LevelPreview({ value, real, onChange }: { value: number | null; real: n
         Προεπισκόπηση για την παρουσίαση
       </h2>
       <div className="toggle" role="group" aria-label="Δες την ενότητα με άλλο τρόπο μελέτης">
-        {[1, 2, 3, 4].map((l) => (
+        {LEVEL_ORDER.map((l) => (
           <ToggleButton key={l} pressed={(value ?? real) === l} onClick={() => onChange(l === real ? null : l)}>
             {LEVELS[l].name}
           </ToggleButton>

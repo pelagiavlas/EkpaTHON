@@ -69,21 +69,6 @@ describe("errors are shown and linked (WCAG 3.3.1, 3.3.3)", () => {
     await user.click(await screen.findByRole("button", { name: "Το παράδειγμα" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Δεν βρίσκω την εφαρμογή");
   });
-
-  it("«Βοήθεια» is disabled and stays quiet after the 4th hint", async () => {
-    let step = 0;
-    const hint = () => ({ kind: "explain", step: ++step, text: `Υπόδειξη ${step}.`, action: null, section_id: null,
-      paragraph: null, sentences: [], choices: [], example: null, fell_back: false });
-    await openQuestion({ "POST /attempts/9/hint": hint });
-    const user = userEvent.setup();
-    const help = screen.getByRole("button", { name: /Βοήθεια/ });
-    for (let i = 1; i <= 4; i++) {
-      await user.click(help);
-      await screen.findByText(`Υπόδειξη ${i}.`);
-    }
-    expect(help.getAttribute("aria-disabled")).toBe("true");
-    await user.click(help);
-    expect(step).toBe(4);
-  });
+  // «Βοήθεια» is gone: «Πάμε να το δούμε μαζί» after a wrong answer is tested in requests.test.tsx.
 });
 

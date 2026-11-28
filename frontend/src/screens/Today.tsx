@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Bell, BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, Clock, FilePlus2, Info, ListChecks, Sun, X,
-  type LucideIcon,
+  Accessibility, ArrowUpDown, Bell, BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, Clock, FilePlus2, Footprints,
+  Info, ListChecks, MapPin, Sun, TrendingUp, X, type LucideIcon,
 } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
+import { fullDate } from "../dates";
 import { Loading, Notice } from "../components/common";
 import { useClock, type Moment } from "../demo";
 import { useSettings } from "../settings";
@@ -13,7 +14,6 @@ import type { AppNotification, ConfirmResult, Today } from "../types";
 import { useLoad } from "../useLoad";
 import { ToggleButton } from "../components/OptionGroup";
 
-const dateFmt = new Intl.DateTimeFormat("el-GR", { weekday: "long", day: "numeric", month: "long" });
 
 /** "Σήμερα": the first screen. Cards always in the same order; a card without content is simply not shown.
  *  Everything is an offer ("Θες να...;"), never "πρέπει", and nothing marks what did not happen. */
@@ -30,7 +30,7 @@ export function TodayScreen() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <p className="step-count">{capitalize(dateFmt.format(new Date(data.now)))}</p>
+          <p className="step-count">{fullDate(new Date(data.now))}</p>
           {data.simulated_eclass && (
             <Notice icon={Info}>
               <p><strong>Προσομοιωμένα δεδομένα eClass.</strong> Τα μαθήματα, το πρόγραμμα και τα έγγραφα είναι για την παρουσίαση.</p>
@@ -53,14 +53,10 @@ export function TodayScreen() {
   );
 }
 
-function capitalize(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function speechFor(d: Today) {
-  const parts = [{ text: `Σήμερα. ${dateFmt.format(new Date(d.now))}.` }];
+  const parts = [{ text: `Σήμερα. ${fullDate(new Date(d.now))}.` }];
   const c = d.next_class;
-  if (c) parts.push({ text: `Επόμενο μάθημα: ${c.course_name}, ${c.is_today ? "σήμερα" : c.weekday}, ${c.start} μέχρι ${c.end}, ${c.room}.` });
+  if (c) parts.push({ text: `Επόμενο μάθημα: ${c.course_name}, ${c.is_today ? "σήμερα" : c.weekday}, ${c.start} μέχρι ${c.end}, ${[c.room, c.building, c.floor].filter(Boolean).join(", ")}.${c.access.length ? ` Πρόσβαση: ${c.access.map((a) => ACCESS[a].label).join(", ")}.` : ""}` });
   if (d.before) parts.push({ text: `Σήμερα προβλέπεται η ενότητα ${d.before.unit_title}.` });
   if (d.after) parts.push({ text: `${d.after.when} κάνατε την ενότητα ${d.after.predicted?.title ?? ""};` });
   if (d.new_material.length) parts.push({ text: `Νέο υλικό: ${d.new_material.map((m) => m.title).join(", ")}.` });
@@ -95,6 +91,14 @@ function DemoClock({ value, onChange }: { value: Moment; onChange: (m: Moment) =
   );
 }
 
+// How to get into the room, in words (the picture is only decoration).
+const ACCESS: Record<string, { label: string; icon: LucideIcon }> = {
+  step_free: { label: "Χωρίς σκαλοπάτια", icon: Accessibility },
+  ramp: { label: "Ράμπα", icon: TrendingUp },
+  elevator: { label: "Ασανσέρ", icon: ArrowUpDown },
+  stairs: { label: "Σκάλες", icon: Footprints },
+};
+
 function NextClassCard({ data }: { data: Today }) {
   const navigate = useNavigate();
   const c = data.next_class;
@@ -104,9 +108,25 @@ function NextClassCard({ data }: { data: Today }) {
     <Card id="card-next" icon={CalendarClock} title="Επόμενο μάθημα">
       <p className="card-big">{c.course_name}</p>
       <p>{when}</p>
-      <p>{c.room}</p>
+      <p className="with-icon">
+        <MapPin aria-hidden="true" />
+        <span>{[c.room, c.building, c.floor].filter(Boolean).join(", ")}</span>
+      </p>
+      {c.access.length > 0 && (
+        <ul className="bubbles" aria-label="Πώς φτάνεις στην αίθουσα">
+          {c.access.map((a) => {
+            const { label, icon: Icon } = ACCESS[a];
+            return (
+              <li key={a} className="bubble-chip">
+                <Icon aria-hidden="true" />
+                <span>{label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div className="actions">
-        <button type="button" className="btn" onClick={() => navigate(`/courses/${c.course_id}`)}>
+        <button type="button" className="btn" onClick={() => navigate(`/courses/${c.course_id}`, { state: { from: "/" } })}>
           <BookOpen aria-hidden="true" />
           Δες το μάθημα
         </button>
@@ -124,7 +144,7 @@ function BeforeCard({ data }: { data: Today }) {
       <p>Σήμερα προβλέπεται η ενότητα <strong>{b.unit_title}</strong>.</p>
       {b.section_id ? (
         <>
-          <p>Θες μια σύντομη ματιά, σε Εύκολο κείμενο; Περίπου {b.minutes} {b.minutes === 1 ? "λεπτό" : "λεπτά"}.</p>
+          <p>Θες μια σύντομη ματιά, σε Έξυπνο κείμενο; Περίπου {b.minutes} {b.minutes === 1 ? "λεπτό" : "λεπτά"}.</p>
           <div className="actions">
             <button type="button" className="btn btn-primary" onClick={() => navigate(`/sections/${b.section_id}`)}>
               <BookOpen aria-hidden="true" />

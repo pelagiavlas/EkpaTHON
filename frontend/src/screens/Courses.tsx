@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Check, ChevronRight, Info, Plus, Save, Settings as SettingsIcon } from "lucide-react";
+import { Check, ChevronRight, Info, Plus, Settings as SettingsIcon, Trash2 } from "lucide-react";
 import { useClock } from "../demo";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
@@ -81,29 +81,54 @@ export function Courses() {
           <Plus aria-hidden="true" />
           Νέο μάθημα
         </button>
+        {courses && courses.length > 0 && (
+          <Link className="btn" to="/courses/remove">
+            <Trash2 aria-hidden="true" />
+            Αφαίρεση μαθήματος
+          </Link>
+        )}
       </div>
     </Screen>
   );
 }
 
+interface EkpaCourse {
+  ekpa_id: string;
+  name: string;
+  icon: string;
+  added: boolean;
+  course_id: number | null;
+}
+
+/** New courses come from the student's eClass: they tick the ones they want and pick a symbol for each. */
 export function NewCourse() {
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [icon, setIcon] = useState("book");
+  const clock = useClock();
+  const { data: offered, error: loadError } = useLoad<EkpaCourse[]>(`/ekpa/courses?${clock.query}`);
+  const [picked, setPicked] = useState<Record<string, string>>({}); // ekpa_id -> symbol
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const toggle = (c: EkpaCourse) =>
+    setPicked((p) => {
+      const next = { ...p };
+      if (c.ekpa_id in next) delete next[c.ekpa_id];
+      else next[c.ekpa_id] = c.icon in COURSE_ICONS ? c.icon : "book";
+      return next;
+    });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    if (!name.trim()) {
-      setError("Γράψε το όνομα του μαθήματος.");
+    const courses = Object.entries(picked).map(([ekpa_id, icon]) => ({ ekpa_id, icon }));
+    if (!courses.length) {
+      setError("Διάλεξε τουλάχιστον ένα μάθημα.");
       return;
     }
     setSaving(true);
     try {
-      const course = await api.post<Course>("/courses", { name: name.trim(), icon });
-      navigate(`/courses/${course.id}`, { replace: true });
+      await api.post(`/ekpa/courses?${clock.query}`, { courses });
+      navigate("/courses", { replace: true });
     } catch (err) {
       setError(errorText(err));
       setSaving(false);
@@ -112,42 +137,84 @@ export function NewCourse() {
 
   return (
     <Screen title="Νέο μάθημα" back="/courses">
-      <form onSubmit={submit} noValidate>
-        <div className="field">
-          <label htmlFor="course-name">Πώς λέγεται το μάθημα;</label>
-          <input
-            id="course-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="off"
-            aria-invalid={!!error}
-            aria-describedby={error ? "course-error" : undefined}
-          />
-          {error && (
-            <p id="course-error" className="field-error" role="alert">
-              {error}
-            </p>
-          )}
-        </div>
-        <fieldset className="field">
-          <legend>Διάλεξε μια εικόνα για το μάθημα</legend>
-          <div className="icon-grid">
-            {Object.entries(COURSE_ICONS).map(([key, { icon: Icon, label }]) => (
-              <label key={key} className="icon-option">
-                <input type="radio" name="icon" value={key} checked={icon === key} onChange={() => setIcon(key)} />
-                <Icon aria-hidden="true" />
-                <span>{label}</span>
-              </label>
-            ))}
+      <p>Αυτά είναι τα μαθήματά σου στο eClass. Διάλεξε ποια θέλεις να έχεις εδώ.</p>
+      {loadError && <Notice tone="error" live>{loadError}</Notice>}
+      {!offered && !loadError && <Loading />}
+      {offered && (
+        <form onSubmit={submit} noValidate>
+          <fieldset className="field">
+            <legend>Τα μαθήματά σου στο eClass</legend>
+            <ul className="plain-list eclass-courses">
+              {offered.map((c) => (
+                <li key={c.ekpa_id} className="eclass-course">
+                  {c.added ? (
+                    <p className="with-icon">
+                      <CourseIcon name={c.icon} />
+                      <span><strong>{c.name}</strong> <span className="muted">Είναι ήδη στην εφαρμογή</span></span>
+                    </p>
+                  ) : (
+                    <>
+                      <label className="check-card">
+                        <input type="checkbox" checked={c.ekpa_id in picked} onChange={() => toggle(c)}
+                          aria-describedby={error ? "pick-error" : undefined} />
+                        <span>{c.name}</span>
+                      </label>
+                      {c.ekpa_id in picked && (
+                        <fieldset className="field icon-choice">
+                          <legend>Σύμβολο για «{c.name}»</legend>
+                          <div className="icon-grid">
+                            {Object.entries(COURSE_ICONS).map(([key, { icon: Icon, label }]) => (
+                              <label key={key} className="icon-option">
+                                <input type="radio" name={`icon-${c.ekpa_id}`} value={key} checked={picked[c.ekpa_id] === key}
+                                  onChange={() => setPicked((p) => ({ ...p, [c.ekpa_id]: key }))} />
+                                <Icon aria-hidden="true" />
+                                <span>{label}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      )}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+          {error && <p id="pick-error" className="field-error" role="alert">{error}</p>}
+          <div className="actions">
+            <button type="submit" className="btn btn-primary" aria-disabled={saving}>
+              <Plus aria-hidden="true" />
+              {saving ? "Προστίθενται..." : "Πρόσθεσε τα μαθήματα"}
+            </button>
           </div>
-        </fieldset>
-        <div className="actions">
-          <button type="submit" className="btn btn-primary" aria-disabled={saving}>
-            <Save aria-hidden="true" />
-            {saving ? "Αποθηκεύεται..." : "Αποθήκευση"}
-          </button>
-        </div>
-      </form>
+        </form>
+      )}
+    </Screen>
+  );
+}
+
+/** «Αφαίρεση μαθήματος»: choose which course; the next screen asks once more. */
+export function RemoveCourse() {
+  const { data: courses, error } = useLoad<Course[]>("/courses");
+  return (
+    <Screen title="Αφαίρεση μαθήματος" back="/courses">
+      <p>Ποιο μάθημα θέλεις να αφαιρέσεις; Θα σε ρωτήσουμε ξανά πριν σβηστεί.</p>
+      {error && <Notice tone="error" live>{error}</Notice>}
+      {!courses && !error && <Loading />}
+      {courses?.length === 0 && <p>Δεν έχεις μαθήματα.</p>}
+      <ul className="cards">
+        {courses?.map((c) => (
+          <li key={c.id}>
+            <Link className="card card-link" to={`/courses/${c.id}/delete`}>
+              <CourseIcon name={c.icon} />
+              <span className="card-body">
+                <span className="card-title">{c.name}</span>
+              </span>
+              <Trash2 aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Screen>
   );
 }

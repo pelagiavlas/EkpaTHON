@@ -70,15 +70,6 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
         </h1>
         {place && <p className="step-count place">Ενότητα {place}</p>}
         {children}
-        {/* Help from a person, last on every student screen, always the same words (WCAG 3.2.6). */}
-        {!hideNav && pathname !== "/help" && (
-          <p className="help-link">
-            <Link className="text-link" to="/help">
-              <MessageCircle aria-hidden="true" />
-              Χρειάζομαι να μιλήσω με κάποιον
-            </Link>
-          </p>
-        )}
       </main>
       {!hideNav && (
         <nav className="bottomnav" aria-label="Κύριο μενού">
@@ -97,6 +88,11 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
           <NavLink to="/settings">
             <SettingsIcon aria-hidden="true" />
             <span>Ρυθμίσεις</span>
+          </NavLink>
+          {/* Help from a person: in the same place on every screen (WCAG 3.2.6). */}
+          <NavLink to="/help">
+            <MessageCircle aria-hidden="true" />
+            <span>Μίλα με κάποιον</span>
           </NavLink>
         </nav>
       )}

@@ -4,6 +4,7 @@ Everything on "Σήμερα" is an offer ("Θες να...;"). Nothing shows that
 an unanswered class is simply asked about again, calmly, another day.
 """
 
+import json
 import re
 from datetime import date, datetime
 
@@ -25,23 +26,49 @@ EASY_WORDS_PER_MINUTE = 100
 
 # --- sync -----------------------------------------------------------------------
 
+def offered_courses(session: Session, provider: EkpaProvider) -> list[dict]:
+    """The student's eClass courses, and which of them are already in the app."""
+    out = []
+    for c in provider.courses():
+        course = session.exec(select(Course).where(Course.ekpa_id == c.id)).first()
+        out.append({"ekpa_id": c.id, "name": c.name, "icon": c.icon, "added": course is not None,
+                    "course_id": course.id if course else None})
+    return out
+
+
+def add_courses(session: Session, provider: EkpaProvider, picks: list[tuple[str, str]]) -> list[Course]:
+    """Only the courses the student chose come in, each with the symbol they chose. KeyError: not on eClass."""
+    known = {c.id: c for c in provider.courses()}
+    added = []
+    for ekpa_id, icon in picks:
+        c = known[ekpa_id]
+        if session.exec(select(Course).where(Course.ekpa_id == ekpa_id)).first() is None:
+            course = Course(name=c.name, icon=icon, ekpa_id=ekpa_id)
+            session.add(course)
+            added.append(course)
+    session.flush()
+    return added
+
+
 def sync_structure(session: Session, provider: EkpaProvider) -> dict[str, Course]:
-    """Courses, timetable and syllabus. Safe to run again: nothing is duplicated."""
+    """Timetable and syllabus of the courses the student chose. Safe to run again: nothing is duplicated."""
     courses = {}
     for c in provider.courses():
         course = session.exec(select(Course).where(Course.ekpa_id == c.id)).first()
-        if course is None:
-            course = Course(name=c.name, icon=c.icon, ekpa_id=c.id)
-            session.add(course)
-            session.flush()
-        courses[c.id] = course
+        if course is not None:
+            courses[c.id] = course
 
     for course in courses.values():
         for slot in session.exec(select(TimetableSlot).where(TimetableSlot.course_id == course.id)):
             session.delete(slot)
     for s in provider.timetable():
         if s.course_id in courses:
-            session.add(TimetableSlot(course_id=courses[s.course_id].id, weekday=s.weekday, start=s.start, end=s.end, room=s.room))
+            place = provider.room(s.room) or {}
+            session.add(TimetableSlot(
+                course_id=courses[s.course_id].id, weekday=s.weekday, start=s.start, end=s.end, room=s.room,
+                building=place.get("building", ""), floor=place.get("floor", ""),
+                access_json=json.dumps(place.get("access", [])),
+            ))
 
     for ekpa_id, course in courses.items():
         existing = {u.position: u for u in session.exec(select(SyllabusUnit).where(SyllabusUnit.course_id == course.id))}
@@ -144,7 +171,10 @@ def reading_minutes(session: Session, section: Section) -> int:
 
 def _class_out(session: Session, c: ClassTime, phase: str, now: datetime) -> dict:
     course = session.get(Course, c.course_id)
+    slot = session.exec(select(TimetableSlot).where(TimetableSlot.course_id == c.course_id, TimetableSlot.room == c.room)).first()
     return {
+        "building": slot.building if slot else "", "floor": slot.floor if slot else "",
+        "access": json.loads(slot.access_json) if slot else [],
         "course_id": course.id, "course_name": course.name, "day": c.day, "weekday": WEEKDAYS[c.day.weekday()],
         "is_today": c.day == now.date(), "start": c.start.strftime("%H:%M"), "end": c.end.strftime("%H:%M"),
         "room": c.room, "phase": phase,
@@ -253,3 +283,21 @@ def course_plan(session: Session, course: Course, today: date, semester_start: d
         "with_material": len(with_material),
         "next": {"section_id": nxt["section_id"], "text": f"Θες να δεις την ενότητα {nxt['title']};"} if nxt else None,
     }
+
+
+# --- «Σταματάω για σήμερα» -------------------------------------------------------------------
+
+PAUSE_MINUTES = 15  # a longer gap between two things the student did is a pause, not study time
+
+
+def day_summary(session: Session, day: date) -> dict:
+    """Today's study time (gaps of more than 15 minutes do not count), finished questions and read sections."""
+    start = datetime.combine(day, datetime.min.time())
+    attempts = session.exec(select(Attempt).where(Attempt.finished_at != None, Attempt.finished_at >= start)).all()  # noqa: E711
+    attempts = [a for a in attempts if a.finished_at.date() == day and not a.simulated]
+    visits = [v for v in session.exec(select(Visit).where(Visit.created_at >= start)).all() if v.created_at.date() == day]
+    moments = sorted([a.started_at for a in attempts] + [a.finished_at for a in attempts] + [v.created_at for v in visits])
+    seconds = sum(
+        (b - a).total_seconds() for a, b in zip(moments, moments[1:]) if (b - a).total_seconds() <= PAUSE_MINUTES * 60
+    )
+    return {"minutes": round(seconds / 60), "questions": len(attempts), "sections": len({v.section_id for v in visits})}
