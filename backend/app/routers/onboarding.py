@@ -21,12 +21,23 @@ router = APIRouter(tags=["first use"])
 
 
 def start_out(profile: Profile) -> StartOut:
-    return StartOut(choice=profile.start_choice, step=profile.start_step, done=profile.start_done)
+    return StartOut(needs_done=profile.needs_done, choice=profile.start_choice, step=profile.start_step,
+                    done=profile.start_done)
 
 
 @router.get("/start", response_model=StartOut)
 def read_start(session: Session = Depends(get_session)):
     return start_out(get_profile(session))
+
+
+@router.put("/start/needs", response_model=StartOut)
+def needs_answered(session: Session = Depends(get_session)):
+    """The first-use questions about reading and listening are done. The answers themselves are the settings."""
+    profile = get_profile(session)
+    profile.needs_done = True
+    session.add(profile)
+    session.commit()
+    return start_out(profile)
 
 
 @router.post("/start", response_model=StartOut)
@@ -42,10 +53,11 @@ def answer_start(body: StartIn, session: Session = Depends(get_session)):
 
 @router.delete("/start", response_model=StartOut)
 def ask_again(demo: bool = False, session: Session = Depends(get_session)):
-    """Presentation only: show the first-use question again."""
+    """Presentation only: show the first use again (the questions about reading and listening, then the guide)."""
     if not demo_enabled(demo):
         raise HTTPException(403, "Μόνο για την παρουσίαση.")
     profile = get_profile(session)
+    profile.needs_done = False
     profile.start_choice, profile.start_step, profile.start_done = None, 1, False
     session.add(profile)
     session.commit()

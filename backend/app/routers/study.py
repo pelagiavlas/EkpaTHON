@@ -230,7 +230,7 @@ def start_attempt(question_id: int, exam: bool = False, session: Session = Depen
 def _open_attempt(session: Session, attempt_id: int) -> tuple[Attempt, Question | None, QuestionContent | None]:
     attempt = get_or_404(session, Attempt, attempt_id, "Δεν βρέθηκε η προσπάθεια")
     if attempt.correct is not None:
-        raise HTTPException(409, "Αυτή η ερώτηση έχει τελειώσει. Συνέχισε στην επόμενη.")
+        raise HTTPException(409, "Αυτή η ερώτηση έχει τελειώσει. Θες να συνεχίσεις στην επόμενη;")
     if attempt.question_id is None:
         return attempt, None, None
     question = session.get(Question, attempt.question_id)
@@ -250,7 +250,7 @@ def _example_block(session: Session, section_id: int) -> Block | None:
 def _explain_hint(session: Session, attempt: Attempt, question: Question, content: QuestionContent, fell_back: bool = False) -> HintOut:
     """Hints that explain: levels 1-2, and at levels 3-4 only after searching did not work."""
     if attempt.hints_used >= len(content.hints):
-        raise HTTPException(409, "Είδες όλες τις υποδείξεις. Δοκίμασε τώρα να απαντήσεις.")
+        raise HTTPException(409, "Είδες όλες τις υποδείξεις. Θες να δοκιμάσεις να απαντήσεις;")
     hint = content.hints[attempt.hints_used]
     attempt.hints_used += 1
     session.add(attempt)
@@ -328,7 +328,7 @@ def pick_sentence(attempt_id: int, body: PickIn, session: Session = Depends(get_
         session.add(attempt)
         milestones = service.award(session, "first_found_sentence", attempt.section_id)
         session.commit()
-        return PickOut(correct=True, message="Τη βρήκες. Τώρα απάντησε την ερώτηση.", new_milestones=milestones)
+        return PickOut(correct=True, message="Τη βρήκες. Θες να απαντήσεις την ερώτηση;", new_milestones=milestones)
 
     search = load_config().search
     attempt.wrong_picks += 1

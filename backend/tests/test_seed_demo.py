@@ -3,8 +3,9 @@
 from datetime import date
 
 from fastapi.testclient import TestClient
-from sqlmodel import Session
+from sqlmodel import Session, select
 
+from app.models import ForumPost, Profile
 from app.routers.progress import build_progress
 from scripts.make_demo_pdf import CHAPTER
 from scripts.pdfgen import build_pdf
@@ -27,6 +28,10 @@ def test_demo_story(engine, tmp_path, monkeypatch):
     before, now = stats.weeks
     assert now.hints_per_question < before.hints_per_question
     assert "λιγότερη βοήθεια" in stats.message
+    with Session(engine) as session:
+        posts = session.exec(select(ForumPost)).all()
+    assert all(p.simulated for p in posts)
+    assert sorted(p.status for p in posts) == ["approved"] * 6 + ["pending"]
 
 
 def test_live_upload_after_demo_offers_level_3_for_known_topics(client, engine, monkeypatch):
@@ -44,3 +49,18 @@ def test_live_upload_after_demo_offers_level_3_for_known_topics(client, engine, 
     assert (doc["concepts_known"], doc["concepts_total"]) == (4, 6)
     assert not by_number["3.3"]["has_proposal"] and not by_number["3.4"]["has_proposal"]
     assert client.get(f"/api/sections/{by_number['3.4']['id']}/study").json()["demo"] is True
+
+
+def test_fresh_start_leaves_first_use_open(engine, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.routers.courses.STORAGE_DIR", tmp_path)
+    with Session(engine) as session:
+        seed(session, fresh_start=True)
+        profile = session.get(Profile, 1)
+        assert profile.needs_done is False and profile.start_choice is None
+
+
+def test_default_seed_skips_the_needs_questions(engine, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.routers.courses.STORAGE_DIR", tmp_path)
+    with Session(engine) as session:
+        seed(session)
+        assert session.get(Profile, 1).needs_done is True

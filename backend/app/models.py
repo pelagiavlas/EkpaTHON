@@ -13,7 +13,9 @@ from sqlmodel import Field, SQLModel
 class Profile(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     settings_json: str = "{}"  # accessibility settings: never changed by a support level
-    # First use: «Θέλεις κάποιος να σε βοηθήσει να ξεκινήσεις;» ("with_help" | "alone"; None = not answered)
+    # First use, step 1: what helps to read and listen (letters, sound, colours). Never level or diagnosis.
+    needs_done: bool = False
+    # First use, step 2: «Θέλεις κάποιος να σε βοηθήσει να ξεκινήσεις;» ("with_help" | "alone"; None = not answered)
     start_choice: str | None = None
     start_step: int = 1  # the step of the start guide to continue from (1-4)
     start_done: bool = False
@@ -245,3 +247,21 @@ class WordLookup(SQLModel, table=True):
     found: bool = False
     created_at: datetime = Field(default_factory=datetime.now)
     simulated: bool = False
+
+
+class ForumPost(SQLModel, table=True):
+    """«Κοινότητα»: works ONLY in demo mode (see app/routers/forum.py).
+
+    On purpose there is no field that links a post to the profile, the progress or a milestone:
+    only the pseudonym the student typed, and the text.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    parent_id: int | None = Field(default=None, foreign_key="forumpost.id", index=True)  # a reply's post
+    pseudonym: str
+    text: str  # at most 500 characters
+    kind: str = "post"  # post | reply | milestone
+    status: str = "pending"  # pending | approved | rejected: nothing is shown to others before a moderator approves
+    reports: int = 0  # «Ανέφερε»: hidden from the reporter, back to the moderator
+    created_at: datetime = Field(default_factory=datetime.now)
+    simulated: bool = False  # demo posts from seed_demo

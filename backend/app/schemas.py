@@ -21,7 +21,7 @@ class Settings(BaseModel):
     highContrast: bool = False
     reducedMotion: bool = False
     readAloud: bool = True
-    autoRead: bool = True
+    autoRead: bool = False  # reading each new screen aloud by itself is off until the student asks for it
     voiceRate: float = Field(0.9, ge=0.5, le=1.5)
     onboarded: bool = False  # the one-time "you can change this in Settings" tip was closed
 
@@ -330,6 +330,7 @@ class SupporterCheckOut(BaseModel):
 # --- first use and the start guide ---------------------------------------------
 
 class StartOut(BaseModel):
+    needs_done: bool  # the first-use questions about reading and listening were answered (or skipped)
     choice: str | None  # None: the question has not been answered yet
     step: int
     done: bool

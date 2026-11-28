@@ -1,7 +1,7 @@
 """Timetable and syllabus logic (plain functions, no database).
 
 - next_class: the next class from "now", and whether we are before, during or after it.
-- ended_classes: classes that already ended (for "Σήμερα κάνατε την ενότητα Χ;").
+- ended_classes: classes that already ended (for «Σήμερα στο μάθημα έγινε η ενότητα Χ;»).
 - predict_unit: which unit a class is about. The student's own confirmations win over
   the plan: if teaching is behind schedule, the prediction follows what really happened.
 """

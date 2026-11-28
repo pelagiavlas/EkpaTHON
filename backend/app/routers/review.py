@@ -96,7 +96,8 @@ def require_review(demo: bool) -> None:
 def features(demo: bool = False):
     f = load_config().features
     return {"help_now": f.help_now, "alerts": f.alerts, "forum": f.forum,
-            "review": review_enabled(demo), "demo": demo_enabled(demo)}
+            "review": review_enabled(demo), "demo": demo_enabled(demo),
+            "community": demo_enabled(demo)}  # the forum as a demo only; "forum" (the real one) stays off
 
 
 @router.post("/sections/{section_id}/reports", status_code=201)

@@ -159,7 +159,7 @@ def import_pdf(session: Session, course: Course, data: bytes, filename: str, *, 
     student already knows gets a PROPOSAL, never a silent change. Raises PdfError."""
     sections = pdf_to_sections(data)
     if not sections:
-        raise PdfError("Δεν βρέθηκε κείμενο σε αυτό το PDF. Δοκίμασε άλλο.")
+        raise PdfError("Δεν βρέθηκε κείμενο σε αυτό το PDF. Θες να δοκιμάσεις άλλο;")
     sha = hashlib.sha256(data).hexdigest()
     doc = session.exec(select(Document).where(Document.course_id == course.id, Document.sha256 == sha)).first()
     if doc is not None:
@@ -195,7 +195,7 @@ async def upload_document(course_id: int, file: UploadFile, session: Session = D
     course = get_or_404(session, Course, course_id, "Δεν βρέθηκε το μάθημα")
     data = await file.read(MAX_PDF_BYTES + 1)
     if len(data) > MAX_PDF_BYTES:
-        raise HTTPException(413, "Το αρχείο είναι πολύ μεγάλο. Δοκίμασε ένα PDF μικρότερο από 20 MB.")
+        raise HTTPException(413, "Το αρχείο είναι πολύ μεγάλο. Θες να δοκιμάσεις ένα PDF μικρότερο από 20 MB;")
     try:
         doc = import_pdf(session, course, data, file.filename or "kefalaio.pdf")
     except PdfError as err:

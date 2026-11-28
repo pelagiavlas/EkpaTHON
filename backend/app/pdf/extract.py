@@ -20,7 +20,7 @@ class PdfError(Exception):
 
 class ScannedPdfError(PdfError):
     def __init__(self):
-        super().__init__("Αυτό το PDF είναι φωτογραφία, δοκίμασε άλλο.")
+        super().__init__("Αυτό το PDF είναι φωτογραφία. Θες να δοκιμάσεις άλλο;")
 
 
 class InvalidPdfError(PdfError):

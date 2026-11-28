@@ -5,6 +5,7 @@ import json
 import pytest
 from sqlmodel import Session, select
 
+from app.learning import answers
 from app.models import ConceptMastery
 
 from scripts.make_demo_pdf import CHAPTER
@@ -138,7 +139,7 @@ def test_wrong_answer_is_neutral_and_explanation_only_after_trying(setup):
     result = client.post(f"/api/attempts/{attempt}/answer", json={"option_id": wrong["id"]}).json()
     assert result["outcome"] == "try_again" and result["key_point"] is None
     assert "Λάθος" not in result["message"]
-    assert result["message"] == "Όχι ακόμα. Ζήτησε υπόδειξη ή δοκίμασε ξανά."
+    assert result["message"] == answers.TRY_AGAIN
     assert client.post(f"/api/attempts/{attempt}/explain").json()["key_point"]
 
 
@@ -424,7 +425,7 @@ def test_first_unmatched_open_answer_is_try_again_without_the_key_point(setup):
     client, _, _, sections = setup
     attempt = open_attempt(client, sections)
     r = client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν ξέρω"}).json()
-    assert r == {"outcome": "try_again", "message": "Όχι ακόμα. Ζήτησε υπόδειξη ή δοκίμασε ξανά.",
+    assert r == {"outcome": "try_again", "message": answers.TRY_AGAIN,
                  "key_point": None, "done": False, "proposal": None, "new_milestones": []}
 
 
@@ -451,7 +452,7 @@ def test_no_new_answer_while_waiting_for_self_check(setup):
     client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν ξέρω"})
     client.post(f"/api/attempts/{attempt}/answer", json={"text": "κάτι αλλάζει"})
     r = client.post(f"/api/attempts/{attempt}/answer", json={"text": "μικραίνει"})
-    assert r.status_code == 409 and r.json()["detail"] == "Πρώτα πες μας αν είναι κοντά σε αυτό που έγραψες."
+    assert r.status_code == 409 and r.json()["detail"] == answers.WAITING_SELF_CHECK
 
 
 def test_right_after_one_try_again_still_works(setup):

@@ -13,6 +13,7 @@ Story (support level per SECTION):
 Run from backend/:
     .venv\\Scripts\\python -m scripts.seed_demo            (empty database only)
     .venv\\Scripts\\python -m scripts.seed_demo --reset    (deletes ALL current data first)
+    .venv\\Scripts\\python -m scripts.seed_demo --reset --fresh-start    (first use stays open, to show it)
 """
 
 import argparse
@@ -27,9 +28,11 @@ from app.ekpa import service as ekpa
 from app.ekpa.clock import demo_day
 from app.ekpa.mock import MockEkpaProvider
 from app.ekpa.schedule import Slot, parse_time
+from app.forum.sharing import SHARE_TEXT
 from app.learning import service
 from app.models import (
-    Attempt, ClassConfirmation, ConceptMastery, Course, SyllabusUnit, Document, LevelChange, Milestone, Profile, Section, SectionSupport, StrategyNote,
+    Attempt, ClassConfirmation, ConceptMastery, Course, SyllabusUnit, Document, ForumPost, LevelChange, Milestone, Profile, Section,
+    SectionSupport, StrategyNote,
 )
 from app.schemas import Settings
 from scripts.make_demo_pdf import main as make_demo_pdf
@@ -144,9 +147,32 @@ def confirm_past_classes(session: Session, provider: MockEkpaProvider, taught_un
     session.flush()
 
 
-def seed(session: Session) -> None:
+def seed_community(session: Session) -> None:
+    """«Κοινότητα» (demo only): simulated, approved posts with pseudonyms, and one that waits for the moderator."""
+    def post(pseudonym, text, days_ago, hour, kind="post", parent=None, status="approved"):
+        row = ForumPost(pseudonym=pseudonym, text=text, kind=kind, parent_id=parent.id if parent else None,
+                        status=status, created_at=at(days_ago, hour), simulated=True)
+        session.add(row)
+        session.flush()
+        return row
+
+    exams = post("Ανεμώνη", "Πώς οργανώνεις το διάβασμα πριν τις εξετάσεις;", 3, 18)
+    post("Κουκουβάγια", "Χωρίζω την ύλη σε μικρά κομμάτια. Κάθε μέρα διαβάζω ένα κομμάτι και κάνω τις ερωτήσεις του.",
+         3, 20, kind="reply", parent=exams)
+    post("Πεύκο", "Εμένα με βοηθά να ακούω πρώτα το κείμενο και μετά να το διαβάζω. Κάνω και ένα διάλειμμα κάθε μισή ώρα.",
+         2, 9, kind="reply", parent=exams)
+    post("Θαλασσινή", "Ξέρει κανείς αν η βιβλιοθήκη έχει ήσυχο χώρο για διάβασμα το απόγευμα;", 2, 17)
+    post("Νυχτοπούλι", SHARE_TEXT["first_no_help"], 1, 21, kind="milestone")
+    post("Πεύκο", "Σήμερα δεν κατάλαβα κάτι στο μάθημα και ρώτησα μετά τον διδάσκοντα. Μου το εξήγησε ξανά με ένα παράδειγμα.",
+         1, 14)
+    post("Κουκουβάγια", "Έχει κανείς σημειώσεις για το 2ο κεφάλαιο της Στατιστικής;", 0, 9, status="pending")
+
+
+def seed(session: Session, fresh_start: bool = False) -> None:
+    """fresh_start: leave the first use open (questions about reading and listening, then the guide)."""
     profile = session.get(Profile, 1) or Profile(id=1)
-    profile.settings_json = Settings(onboarded=True).model_dump_json()
+    profile.settings_json = Settings(onboarded=not fresh_start).model_dump_json()
+    profile.needs_done = not fresh_start
     session.add(profile)
 
     # Courses, timetable and syllabus come from (simulated) eClass.
@@ -173,6 +199,7 @@ def seed(session: Session) -> None:
     session.add(StrategyNote(course_id=stats.id, choice="example", created_at=at(1, 18)))
     trace_knowledge(session)
     confirm_past_classes(session, provider, {stats.id: "3.3", psych.id: "2.1"})
+    seed_community(session)
     # Last: the teacher's new PDFs, analysed like uploads (BKT already knows the earlier concepts).
     ekpa.sync_documents(session, provider)
     session.commit()
@@ -181,6 +208,8 @@ def seed(session: Session) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="σβήνει ΟΛΑ τα δεδομένα πριν το demo")
+    parser.add_argument("--fresh-start", action="store_true",
+                        help="αφήνει ανοιχτή την πρώτη χρήση (ερωτήσεις για ανάγνωση και ήχο), για την παρουσίαση")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -192,9 +221,11 @@ def main() -> int:
             print("Η βάση έχει ήδη δεδομένα. Τρέξε ξανά με --reset για να τα σβήσεις και να φτιάξεις το demo.")
             return 1
         pdf = make_demo_pdf()  # the PDFs the simulated eClass points to
-        seed(session)
+        seed(session, fresh_start=args.fresh_start)
     print("Έτοιμο το demo (ΠΡΟΣΟΜΟΙΩΜΕΝΑ δεδομένα 2 εβδομάδων).")
     print(f"Το Κεφάλαιο 3 έρχεται ως «Νέο υλικό» από το (προσομοιωμένο) eClass. Για χειροκίνητο ανέβασμα: {pdf}")
+    if args.fresh_start:
+        print("Η πρώτη χρήση μένει ανοιχτή: η εφαρμογή ξεκινά με τις ερωτήσεις για ανάγνωση και ήχο.")
     print("Για την προεπισκόπηση στην παρουσίαση: DEMO_MODE=true στο backend/.env ή ?demo=1 στο URL.")
     return 0
 
