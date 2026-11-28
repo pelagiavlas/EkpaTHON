@@ -148,6 +148,29 @@ async function run(theme, device) {
   await go("/courses", "courses-first-tip");
   await api("/settings", "PUT", chosen);
 
+  // Step 7: set-up together with a trusted person (optional, from the first-use tip).
+  const focusLost = async (what) => {
+    if (await page.evaluate(() => document.activeElement === document.body)) problems.push(`[${device}/${theme}] ${what}: το focus έπεσε στην αρχή της σελίδας`);
+  };
+  await go("/setup-together", "setup-intro");
+  await page.getByRole("button", { name: "Ξεκίνα" }).click();
+  for (const name of ["setup-font", "setup-colours", "setup-read"]) {
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await check(page, name, theme, device);
+    await page.getByRole("button", { name: "Συνέχεια" }).click();
+  }
+  await page.getByLabel("Ναι", { exact: true }).check();
+  await page.getByLabel("Πώς τον λένε ή πώς τη λένε;").fill("Ελένη");
+  await page.getByRole("button", { name: "Δώσε πρόσβαση" }).click();
+  await page.getByRole("button", { name: "Αντίγραψε τον σύνδεσμο" }).waitFor();
+  await focusLost("setup «Δώσε πρόσβαση»");
+  await check(page, "setup-supporter", theme, device);
+  await page.getByRole("button", { name: "Συνέχεια" }).click();
+  await page.getByRole("heading", { level: 1, name: "Έτοιμο" }).waitFor();
+  await check(page, "setup-done", theme, device);
+  for (const s of await api("/supporters")) if (s.name === "Ελένη") await api(`/supporters/${s.id}`, "DELETE");
+  await api("/settings", "PUT", chosen);
+
   // "Σήμερα" with the demo clock: before the 11:00 class, then after it.
   await go("/?demo=1", "today-before");
   await page.getByRole("button", { name: "Μετά το μάθημα (13:00)" }).click();
@@ -251,6 +274,27 @@ async function run(theme, device) {
   await check(page, "word-explained-and-noted", theme, device);
   await go(`/sections/${sec["3.4"]}`, "study-reported-label");
   await go("/help", "help");
+
+  // --- Step 7: the review queue (a supporter) and «Απαντήσεις από ανθρώπους» on «Σήμερα» --------
+  const reviewer = await api("/supporters", "POST", { name: "Ελεγκτής" });
+  const word = `ομοσκεδαστικότητα${theme}${device}`; // one word per run: explained words stay explained
+  await api(`/sections/${sec["3.4"]}/unknown-words`, "POST", { word });
+  await go(`/shared/${reviewer.token}`, "shared-with-review-link");
+  await go(`/shared/${reviewer.token}/review`, "review-queue");
+  const checked = page.getByRole("button", { name: /^Το έλεγξα/ }).first();
+  if (await checked.count()) {
+    await checked.click();
+    await page.getByText("σημειώθηκε ως ελεγμένη").waitFor();
+    await focusLost("ουρά «Το έλεγξα»");
+  }
+  await page.getByLabel(`Απλή εξήγηση για τη λέξη «${word}»`).fill("όταν η διασπορά είναι ίδια παντού");
+  await page.getByRole("button", { name: `Αποθήκευση εξήγησης για «${word}»` }).click();
+  await page.getByText(`Η εξήγηση για «${word}» αποθηκεύτηκε`).waitFor();
+  await focusLost("ουρά «Αποθήκευση εξήγησης»");
+  await check(page, "review-queue-after", theme, device);
+  await go("/", "today-answers");
+  if (!(await page.locator("#card-answers").count())) problems.push(`[${device}/${theme}] «Σήμερα»: δεν φάνηκε η κάρτα «Απαντήσεις από ανθρώπους»`);
+  await api(`/supporters/${reviewer.id}`, "DELETE");
 
   // --- A formula (3.3, Easy-to-Read): its symbols are read in Greek ----------------------------
   await setLevel(sec["3.3"], 1);

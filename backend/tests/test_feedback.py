@@ -96,3 +96,64 @@ def test_help_lists_people_to_talk_to(client):
     help_ = client.get("/api/help").json()
     assert help_["contacts"] and all(c["name"] for c in help_["contacts"])
     assert help_["supporters"] == ["Μαρία"]  # only people who still have access
+
+
+# --- step 7: the review queue (a supporter checks) and answers on «Σήμερα» --------------
+
+@pytest.fixture
+def supporter(client):
+    return client.post("/api/supporters", json={"name": "Μαρία"}).json()
+
+
+def test_a_report_says_who_will_check_it(client, sections, supporter):
+    msg = client.post(f"/api/sections/{sections['stats'][0]}/reports", json={"about": "easy"}).json()["message"]
+    assert "Μαρία" in msg
+
+
+def test_without_a_supporter_the_report_does_not_promise_a_person(client, sections):
+    msg = client.post(f"/api/sections/{sections['stats'][0]}/reports", json={"about": "easy"}).json()["message"]
+    assert "Υποστηρικτής" in msg and "Θα το ελέγξει" not in msg
+
+
+def test_the_queue_shows_open_reports_and_words_without_explanation(client, sections, supporter):
+    section = sections["stats"][0]
+    client.post(f"/api/sections/{section}/reports", json={"about": "picture", "text": "Η εικόνα δεν ταιριάζει."})
+    client.post(f"/api/sections/{section}/unknown-words", json={"word": "ετερογένεια"})
+    client.post(f"/api/sections/{section}/unknown-words", json={"word": "δείγμα"})  # has an explanation: not in the queue
+    queue = client.get(f"/api/shared/{supporter['token']}/review").json()
+    assert [r["text"] for r in queue["reports"]] == ["Η εικόνα δεν ταιριάζει."]
+    assert queue["reports"][0]["about_label"] == "Μια εικόνα" and queue["reports"][0]["section_label"]
+    assert [w["word"] for w in queue["words"]] == ["ετερογένεια"]
+
+
+def test_only_a_valid_supporter_link_opens_the_queue(client, supporter):
+    assert client.get("/api/shared/not-a-token/review").status_code == 404
+    client.delete(f"/api/supporters/{supporter['id']}")
+    assert client.get(f"/api/shared/{supporter['token']}/review").status_code == 404
+
+
+def test_checking_a_report_clears_the_label_and_tells_the_student(client, sections, supporter):
+    section = sections["stats"][0]
+    report = client.post(f"/api/sections/{section}/reports", json={"about": "easy"}).json()
+    done = client.post(f"/api/shared/{supporter['token']}/reports/{report['id']}/resolve")
+    assert done.status_code == 204
+    assert client.get(f"/api/sections/{section}/study").json()["review"]["status"] == "reviewed"
+    assert client.get(f"/api/shared/{supporter['token']}/review").json()["reports"] == []
+    news = client.get("/api/answers").json()
+    assert len(news) == 1 and news[0]["kind"] == "report" and news[0]["section_id"] == section
+
+
+def test_an_explained_word_is_found_next_time_and_tells_the_student(client, sections, supporter):
+    section = sections["stats"][0]
+    word = client.post(f"/api/sections/{section}/unknown-words", json={"word": "ετερογένεια"}).json()
+    bad = client.post(f"/api/shared/{supporter['token']}/words/{word['id']}/explain", json={"gloss": " "})
+    assert bad.status_code == 422
+    ok = client.post(f"/api/shared/{supporter['token']}/words/{word['id']}/explain",
+                     json={"gloss": "όταν τα πράγματα είναι πολύ διαφορετικά μεταξύ τους"})
+    assert ok.status_code == 204
+    again = client.post(f"/api/sections/{section}/unknown-words", json={"word": "Ετερογένεια"}).json()
+    assert again["gloss"].startswith("όταν τα πράγματα")
+    news = client.get("/api/answers").json()
+    assert [(n["kind"], n["word"]) for n in news] == [("word", "ετερογένεια")]
+    client.post("/api/answers/seen")
+    assert client.get("/api/answers").json() == []

@@ -16,6 +16,8 @@ import { SupporterScreen } from "./screens/Supporter";
 import { AccessibilityStatement } from "./screens/Statement";
 import { NotFound } from "./screens/NotFound";
 import { HelpScreen, ReportScreen, WordScreen } from "./screens/Feedback";
+import { ReviewQueueScreen } from "./screens/Review";
+import { SetupTogether } from "./screens/SetupTogether";
 
 // No questions and no test before first use: the app opens straight on "Σήμερα".
 export function App() {
@@ -41,6 +43,7 @@ export function App() {
         <Route path="/sections/:id/report" element={<SectionPlace><ReportScreen /></SectionPlace>} />
         <Route path="/sections/:id/word" element={<SectionPlace><WordScreen /></SectionPlace>} />
         <Route path="/help" element={<HelpScreen />} />
+        <Route path="/setup-together" element={<SetupTogether />} />
         <Route path="/progress" element={<ProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/text" element={<SettingsText />} />
@@ -49,6 +52,7 @@ export function App() {
         <Route path="/settings/motion" element={<SettingsMotion />} />
         <Route path="/settings/supporter" element={<SupporterScreen />} />
         <Route path="/shared/:token" element={<SharedProgress />} />
+        <Route path="/shared/:token/review" element={<ReviewQueueScreen />} />
         <Route path="/accessibility" element={<AccessibilityStatement />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

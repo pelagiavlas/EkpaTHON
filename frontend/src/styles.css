@@ -217,6 +217,7 @@ a {
 .main {
   max-width: 46rem;
   margin: 0 auto;
+  overflow-wrap: anywhere; /* a very long word (e.g. one the student asked) wraps instead of scrolling sideways */
   padding: 0.5rem 1rem 7rem;
 }
 

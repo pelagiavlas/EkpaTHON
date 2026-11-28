@@ -220,7 +220,8 @@ class ContentReport(SQLModel, table=True):
     about: str  # "easy" | "question" | "picture" | "other"
     text: str = ""
     created_at: datetime = Field(default_factory=datetime.now)
-    resolved_at: datetime | None = None
+    resolved_at: datetime | None = None  # a supporter checked it (review queue)
+    seen: bool = False  # the student has seen that it was checked («Σήμερα»)
 
 
 class UnknownWord(SQLModel, table=True):
@@ -229,7 +230,8 @@ class UnknownWord(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     section_id: int = Field(foreign_key="section.id", index=True)
     word: str
-    gloss: str | None = None  # the explanation found when the student asked, if any
+    gloss: str | None = None  # the explanation found when the student asked, or written by a supporter
     created_at: datetime = Field(default_factory=datetime.now)
-    resolved_at: datetime | None = None
+    resolved_at: datetime | None = None  # a supporter wrote the explanation (review queue)
+    seen: bool = False  # the student has seen the new explanation («Σήμερα»)
 

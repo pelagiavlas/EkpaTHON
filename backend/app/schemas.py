@@ -456,3 +456,50 @@ class HelpOut(BaseModel):
     contacts: list[HelpContact]
     supporters: list[str]  # names of people the student gave access to
 
+
+# --- step 7: review queue (a supporter) and answers for the student ---------------
+
+class QueueReportOut(BaseModel):
+    id: int
+    section_id: int
+    section_label: str
+    about_label: str
+    question_prompt: str | None
+    text: str
+    created_at: datetime
+
+
+class QueueWordOut(BaseModel):
+    id: int
+    section_id: int
+    section_label: str
+    word: str
+    created_at: datetime
+
+
+class QueueOut(BaseModel):
+    reports: list[QueueReportOut]
+    words: list[QueueWordOut]
+
+
+class ExplainIn(BaseModel):
+    gloss: str = Field(min_length=1, max_length=300)
+
+    @field_validator("gloss")
+    @classmethod
+    def not_blank(cls, gloss: str) -> str:
+        if not gloss.strip():
+            raise ValueError("Γράψε την εξήγηση.")
+        return gloss.strip()
+
+
+class AnswerNewsOut(BaseModel):
+    """Something a person answered, shown once on «Σήμερα»."""
+
+    kind: Literal["word", "report"]
+    section_id: int
+    section_label: str
+    word: str | None = None
+    gloss: str | None = None
+    about_label: str | None = None
+

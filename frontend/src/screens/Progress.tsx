@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { CircleCheck, Flag, Hand, Info, TrendingDown } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { ConceptList, CourseIcon, LEVELS, LevelSteps, Loading, Notice } from "../components/common";
@@ -263,6 +263,11 @@ export function SharedProgress() {
     <Screen title="Κοινή πρόοδος" hideNav>
       <p>Αυτή η σελίδα δείχνει μόνο την πρόοδο ανά μάθημα. Δεν δείχνει απαντήσεις.</p>
       <p>Το άτομο που σας έδωσε τον σύνδεσμο μπορεί να σταματήσει την πρόσβαση όποτε θέλει.</p>
+      <p>
+        <Link className="text-link" to={`/shared/${token}/review`}>
+          Έλεγχος περιεχομένου: ό,τι δεν του φάνηκε σωστό και οι λέξεις που δεν ήξερε
+        </Link>
+      </p>
       {error && <Notice tone="calm" live>{error}</Notice>}
       {!data && !error && <Loading />}
       {data && <ProgressBody data={data} impersonal />}

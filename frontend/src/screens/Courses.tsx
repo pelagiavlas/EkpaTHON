@@ -23,6 +23,9 @@ function FirstTip() {
       <p>
         Μπορείς να αλλάξεις γράμματα, χρώματα και ήχο όποτε θέλεις, στις <Link to="/settings">Ρυθμίσεις</Link>.
       </p>
+      <p>
+        <Link className="text-link" to="/setup-together">Θέλω να τη ρυθμίσω μαζί με κάποιον που εμπιστεύομαι</Link>
+      </p>
       {speech.enabled && (
         <OptionGroup legend="Να διαβάζει μόνο του κάθε νέα οθόνη;" name="first-auto-read" value={settings.autoRead}
           onChange={(v) => update({ autoRead: v })} options={onOff} />
