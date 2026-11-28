@@ -302,6 +302,25 @@ async function run(theme, device) {
   await go("/", "today-notifications");
   if (!(await page.locator("#card-notifications").count())) problems.push(`[${device}/${theme}] «Σήμερα»: δεν φάνηκε η κάρτα «Ειδοποιήσεις»`);
   await go("/notifications", "notifications");
+  // Forum: the student asks about this section, the supporter answers from their link.
+  await go(`/forum/new?section=${sec["3.4"]}`, "forum-new");
+  await page.getByLabel("Τι θέλεις να ρωτήσεις; (σύντομα)").fill(`Τι είναι το δείγμα; (${theme}/${device})`);
+  await page.getByLabel("Γράψε περισσότερα").fill("Δεν κατάλαβα την πρώτη παράγραφο.");
+  await page.getByRole("button", { name: "Στείλε την ερώτηση" }).click();
+  await page.getByRole("heading", { level: 1, name: "Η ερώτησή σου στάλθηκε" }).waitFor();
+  await check(page, "forum-sent", theme, device);
+  await page.getByRole("link", { name: "Δες την ερώτηση" }).click();
+  await page.getByLabel("Γράψε κάτι ακόμα").waitFor();
+  const threadId = page.url().split("/").pop();
+  await check(page, "forum-thread", theme, device);
+  await go(`/shared/${reviewer.token}/forum`, "supporter-forum");
+  await go(`/shared/${reviewer.token}/forum/${threadId}`, "supporter-thread");
+  await page.getByLabel(/Η απάντησή σας/).fill("Δείγμα είναι οι λίγοι που ρωτάμε.");
+  await page.getByRole("button", { name: "Στείλε" }).click();
+  await page.getByText("Το μήνυμα στάλθηκε.").first().waitFor();
+  await focusLost("forum «Στείλε»");
+  await check(page, "supporter-thread-replied", theme, device);
+  await go("/forum", "forum-list");
   await api(`/supporters/${reviewer.id}`, "DELETE");
 
   // --- A formula (3.3, Easy-to-Read): its symbols are read in Greek ----------------------------

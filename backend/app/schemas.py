@@ -500,3 +500,58 @@ class NotificationOut(BaseModel):
     link: str
     created_at: datetime
     read: bool
+
+
+# --- forum: questions to the people the student trusts ---------------------------
+
+def _not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("Γράψε κάτι.")
+    return value.strip()
+
+
+class ThreadIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=2000)
+    section_id: int | None = None
+
+    _title = field_validator("title")(_not_blank)
+    _text = field_validator("text")(_not_blank)
+
+
+class PostIn(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+    _text = field_validator("text")(_not_blank)
+
+
+class ThreadCreatedOut(BaseModel):
+    id: int
+    seen_by: list[str]  # who can read it: empty means nobody yet
+
+
+class PostOut(BaseModel):
+    id: int
+    author: Literal["student", "supporter"]
+    author_name: str | None
+    text: str
+    created_at: datetime
+
+
+class ThreadSummaryOut(BaseModel):
+    id: int
+    title: str
+    section_id: int | None
+    section_label: str | None
+    posts: int
+    last_at: datetime
+    last_from: Literal["student", "supporter"]
+
+
+class ThreadOut(BaseModel):
+    id: int
+    title: str
+    section_id: int | None
+    section_label: str | None
+    posts: list[PostOut]
+

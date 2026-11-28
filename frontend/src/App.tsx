@@ -19,6 +19,7 @@ import { HelpScreen, ReportScreen, WordScreen } from "./screens/Feedback";
 import { ReviewQueueScreen } from "./screens/Review";
 import { SetupTogether } from "./screens/SetupTogether";
 import { NotificationsScreen } from "./screens/Notifications";
+import { ForumScreen, NewThreadScreen, SupporterForumScreen, SupporterThreadScreen, ThreadScreen } from "./screens/Forum";
 
 // No questions and no test before first use: the app opens straight on "Σήμερα".
 export function App() {
@@ -46,6 +47,11 @@ export function App() {
         <Route path="/help" element={<HelpScreen />} />
         <Route path="/setup-together" element={<SetupTogether />} />
         <Route path="/notifications" element={<NotificationsScreen />} />
+        <Route path="/forum" element={<ForumScreen />} />
+        <Route path="/forum/new" element={<NewThreadScreen />} />
+        <Route path="/forum/:id" element={<ThreadScreen />} />
+        <Route path="/shared/:token/forum" element={<SupporterForumScreen />} />
+        <Route path="/shared/:token/forum/:id" element={<SupporterThreadScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/text" element={<SettingsText />} />

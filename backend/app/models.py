@@ -245,3 +245,21 @@ class Notification(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.now)
     read_at: datetime | None = None
 
+
+class ForumThread(SQLModel, table=True):
+    """A question from the student to the people they trust, optionally about one section."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    section_id: int | None = Field(default=None, foreign_key="section.id")
+    title: str
+    created_at: datetime = Field(default_factory=datetime.now)
+
+
+class ForumPost(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    thread_id: int = Field(foreign_key="forumthread.id", index=True)
+    author: str  # "student" | "supporter"
+    author_name: str | None = None  # the supporter's name; the student is "you"
+    text: str
+    created_at: datetime = Field(default_factory=datetime.now)
+

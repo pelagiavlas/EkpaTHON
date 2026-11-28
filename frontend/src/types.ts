@@ -309,3 +309,29 @@ export interface AppNotification {
   created_at: string;
   read: boolean;
 }
+
+export interface ThreadSummary {
+  id: number;
+  title: string;
+  section_id: number | null;
+  section_label: string | null;
+  posts: number;
+  last_at: string;
+  last_from: "student" | "supporter";
+}
+
+export interface ForumPost {
+  id: number;
+  author: "student" | "supporter";
+  author_name: string | null;
+  text: string;
+  created_at: string;
+}
+
+export interface ForumThread {
+  id: number;
+  title: string;
+  section_id: number | null;
+  section_label: string | null;
+  posts: ForumPost[];
+}

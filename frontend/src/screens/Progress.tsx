@@ -268,6 +268,9 @@ export function SharedProgress() {
           Έλεγχος περιεχομένου: ό,τι δεν του φάνηκε σωστό και οι λέξεις που δεν ήξερε
         </Link>
       </p>
+      <p>
+        <Link className="text-link" to={`/shared/${token}/forum`}>Ερωτήσεις του φοιτητή προς εσάς</Link>
+      </p>
       {error && <Notice tone="calm" live>{error}</Notice>}
       {!data && !error && <Loading />}
       {data && <ProgressBody data={data} impersonal />}

@@ -1486,3 +1486,46 @@ h2 {
 .chart-summary {
   margin-top: 0.25rem;
 }
+
+/* ---- forum: questions to the people the student trusts ---- */
+
+.posts {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  gap: 1rem;
+}
+.post {
+  border: 2px solid var(--border-soft);
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+}
+.post-supporter {
+  border-left: 8px solid var(--primary);
+}
+.post-student {
+  border-left: 8px solid var(--warm);
+}
+.post-author {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 800;
+  margin-bottom: 0.25rem;
+}
+.post-author svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  flex: none;
+}
+.post-when {
+  font-weight: 500;
+  color: var(--muted);
+}
+.post-text {
+  white-space: pre-wrap;
+  margin: 0;
+}
+

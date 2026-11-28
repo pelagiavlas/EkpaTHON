@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { BookA, Check, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Flag, Info, PenLine, Sparkles } from "lucide-react";
+import { BookA, Check, MessageCircle, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Flag, Info, PenLine, Sparkles } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, paginate, visibleBlocks } from "../components/Blocks";
@@ -205,6 +205,12 @@ function StudySection({ id }: { id: string }) {
               <Link className="text-link" to={`/sections/${id}/report`}>
                 <Flag aria-hidden="true" />
                 Κάτι δεν μου φαίνεται σωστό
+              </Link>
+            </li>
+            <li>
+              <Link className="text-link" to={`/forum/new?section=${id}`}>
+                <MessageCircle aria-hidden="true" />
+                Ρώτα κάποιον για αυτή την ενότητα
               </Link>
             </li>
           </ul>

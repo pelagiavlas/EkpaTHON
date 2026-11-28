@@ -4,7 +4,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { BookOpen, CircleCheck, ExternalLink, Flag, Mail, Phone, Search, Send, UserRound } from "lucide-react";
+import { BookOpen, CircleCheck, ExternalLink, Flag, Mail, MessageCircle, Phone, Search, Send, UserRound } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { Loading, Notice } from "../components/common";
@@ -201,6 +201,12 @@ export function HelpScreen() {
               ))}
             </ul>
           )}
+          <div className="actions">
+            <Link className="btn btn-primary" to="/forum">
+              <MessageCircle aria-hidden="true" />
+              Γράψε μια ερώτηση σε αυτούς που εμπιστεύεσαι
+            </Link>
+          </div>
           {data.supporters.length > 0 ? (
             <section aria-labelledby="my-people">
               <h2 id="my-people">Οι άνθρωποι που εμπιστεύεσαι</h2>
