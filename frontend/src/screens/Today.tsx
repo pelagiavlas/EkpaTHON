@@ -10,6 +10,7 @@ import { useClock, type Moment } from "../demo";
 import { useSettings } from "../settings";
 import type { ConfirmResult, Today } from "../types";
 import { useLoad } from "../useLoad";
+import { ToggleButton } from "../components/OptionGroup";
 
 const dateFmt = new Intl.DateTimeFormat("el-GR", { weekday: "long", day: "numeric", month: "long" });
 
@@ -81,12 +82,12 @@ function DemoClock({ value, onChange }: { value: Moment; onChange: (m: Moment) =
     <div className="panel preview-panel">
       <p className="with-icon"><Clock aria-hidden="true" /><strong>Ώρα για την παρουσίαση</strong></p>
       <div className="toggle" role="group" aria-label="Ώρα για την παρουσίαση">
-        <button type="button" className="btn btn-toggle" aria-pressed={value === "before"} onClick={() => onChange("before")}>
+        <ToggleButton pressed={value === "before"} onClick={() => onChange("before")}>
           Πριν το μάθημα (09:30)
-        </button>
-        <button type="button" className="btn btn-toggle" aria-pressed={value === "after"} onClick={() => onChange("after")}>
+        </ToggleButton>
+        <ToggleButton pressed={value === "after"} onClick={() => onChange("after")}>
           Μετά το μάθημα (13:00)
-        </button>
+        </ToggleButton>
       </div>
     </div>
   );

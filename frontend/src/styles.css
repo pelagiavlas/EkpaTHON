@@ -939,15 +939,6 @@ figure {
   stroke: var(--border-soft);
   stroke-width: 1;
 }
-.chart .axis {
-  fill: var(--muted);
-  font-size: 13px;
-}
-.chart .value {
-  fill: var(--text);
-  font-size: 14px;
-  font-weight: 700;
-}
 .chart .bar {
   fill: var(--primary);
 }
@@ -957,7 +948,7 @@ figure {
 .tooltip {
   position: absolute;
   top: 0;
-  transform: translateX(-50%);
+  max-width: 100%;
   display: grid;
   gap: 0.1rem;
   padding: 0.5rem 0.75rem;
@@ -966,7 +957,6 @@ figure {
   color: var(--tooltip-ink);
   font-size: 0.9rem;
   pointer-events: none;
-  white-space: nowrap;
 }
 .table-view table {
   border-collapse: collapse;
@@ -1381,4 +1371,65 @@ h2 {
 }
 .my-words dd {
   margin: 0;
+}
+
+/* ---- short screens: 400% zoom, phone held sideways (WCAG 1.4.10, 2.4.11) ----
+   The top bar and the bottom menu stop following the page, so the content keeps the screen. */
+@media (max-height: 32rem) {
+  .topbar,
+  .bottomnav {
+    position: static;
+  }
+  .main {
+    padding-bottom: 1.5rem;
+  }
+  html {
+    scroll-padding-top: 0;
+    scroll-padding-bottom: 0;
+  }
+}
+
+/* ---- Windows High Contrast / forced colors (WCAG 1.4.1, 1.4.11) ----
+   The system picks the colours; shapes and borders must still show every state. */
+@media (forced-colors: active) {
+  .btn-toggle[aria-pressed="true"],
+  .btn-choice.is-on,
+  .radio-card.is-on {
+    border-width: 4px;
+    border-style: double;
+    border-color: Highlight;
+  }
+  .step-on,
+  .chart .bar,
+  .hand-on {
+    fill: CanvasText;
+  }
+  .step-off {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .block.reading {
+    outline: 3px solid Highlight;
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+  .bottomnav a[aria-current="page"] {
+    border-top-color: Highlight;
+  }
+  .picto {
+    forced-color-adjust: none; /* the pictures keep their own drawing on white */
+  }
+}
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.25rem 0 0.5rem;
+  max-width: none;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.chart-summary {
+  margin-top: 0.25rem;
 }

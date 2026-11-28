@@ -32,3 +32,15 @@ export const onOff = [
   { value: true, label: "Ναι" },
   { value: false, label: "Όχι" },
 ];
+
+/** A button that stays pressed (aria-pressed) and shows a ✓ when it is, so the state never
+ *  depends on colour alone, also in Windows High Contrast (WCAG 1.4.1). Only for real toggles. */
+export function ToggleButton({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="btn btn-toggle" aria-pressed={pressed} onClick={onClick}>
+      {children}
+      {pressed && <Check aria-hidden="true" className="tick" />}
+    </button>
+  );
+}
+

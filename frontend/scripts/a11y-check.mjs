@@ -263,9 +263,152 @@ async function run(theme, device) {
   await api("/settings", "PUT", { ...settings, onboarded: true });
 }
 
-for (const theme of ["normal", "contrast"]) {
-  for (const device of ["phone", "laptop"]) await run(theme, device);
+// --- Layout: zoom, text spacing, forced colors, the chart ----------------------------------------
+
+// 400% zoom on a 1280x1024 screen = a 320x256 window. Phones held sideways are about as short.
+const ZOOM_400 = { width: 320, height: 256 };
+// WCAG 1.4.12: the student's own styles may set these; nothing may be cut off.
+const TEXT_SPACING = `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
+  p { margin-bottom: 2em !important; }`;
+
+async function layoutPaths() {
+  const course = (await api("/courses"))[0];
+  const chapter = (await api(`/courses/${course.id}/documents`))[0];
+  const section = chapter.sections.find((s) => s.number === "3.4") ?? chapter.sections[0];
+  return [
+    ["/", "today"], ["/courses", "courses"], [`/sections/${section.id}`, "study"],
+    [`/sections/${section.id}/questions`, "questions"], ["/progress", "progress"], ["/settings", "settings"], ["/help", "help"],
+  ];
 }
+
+async function layout() {
+  const settings = await api("/settings");
+  await api("/settings", "PUT", { ...settings, autoRead: false, onboarded: true });
+  const paths = await layoutPaths();
+  const browser = await chromium.launch();
+
+  // Reflow at 400% (1.4.10) and focus never hidden under the bars (2.4.11).
+  const zoom = await (await browser.newContext({ viewport: ZOOM_400, locale: "el-GR" })).newPage();
+  for (const [path, name] of paths) {
+    await zoom.goto(`${BASE}${path}`);
+    await zoom.waitForLoadState("networkidle");
+    const room = await zoom.evaluate(() => {
+      const fixed = (sel) => {
+        const el = document.querySelector(sel);
+        if (!el) return 0;
+        const pos = getComputedStyle(el).position;
+        return pos === "fixed" || pos === "sticky" ? el.getBoundingClientRect().height : 0;
+      };
+      return {
+        bars: (fixed(".topbar") + fixed(".bottomnav")) / window.innerHeight,
+        sideways: document.documentElement.scrollWidth > window.innerWidth + 1,
+      };
+    });
+    if (room.sideways) problems.push(`[zoom 400%] ${name}: οριζόντιο scroll`);
+    if (room.bars > 0.4) problems.push(`[zoom 400%] ${name}: η πάνω μπάρα και το κάτω μενού πιάνουν ${Math.round(room.bars * 100)}% του ύψους`);
+    for (let i = 0; i < 25; i++) {
+      await zoom.keyboard.press("Tab");
+      const hidden = await zoom.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const r = el.getBoundingClientRect();
+        const covered = document.elementFromPoint(r.left + r.width / 2, Math.min(r.top + r.height / 2, innerHeight - 1));
+        return covered && !el.contains(covered) && !covered.contains(el) ? (el.textContent || el.tagName).trim().slice(0, 40) : null;
+      });
+      if (hidden) {
+        problems.push(`[zoom 400%] ${name}: το focus κρύβεται κάτω από μπάρα («${hidden}»)`);
+        break;
+      }
+    }
+  }
+
+  // Text spacing (1.4.12).
+  const spaced = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR" })).newPage();
+  for (const [path, name] of paths) {
+    await spaced.goto(`${BASE}${path}`);
+    await spaced.waitForLoadState("networkidle");
+    await spaced.addStyleTag({ content: TEXT_SPACING });
+    const cut = await spaced.evaluate(() => [...document.querySelectorAll("body *")]
+      .filter((el) => !el.closest(".sr-only") && el.textContent.trim() && el.children.length === 0)
+      .filter((el) => {
+        const st = getComputedStyle(el);
+        const clips = ["hidden", "clip"].includes(st.overflowX) || ["hidden", "clip"].includes(st.overflowY);
+        return clips && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1);
+      })
+      .map((el) => el.textContent.trim().slice(0, 30)));
+    const sideways = await spaced.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    if (cut.length) problems.push(`[text spacing] ${name}: κομμένο κείμενο: ${cut.join(" | ")}`);
+    if (sideways) problems.push(`[text spacing] ${name}: οριζόντιο scroll`);
+  }
+
+  // Forced colors (Windows High Contrast): states must not depend on colour (1.4.1, 1.4.11).
+  const forced = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR", forcedColors: "active" })).newPage();
+  const study = paths.find(([, n]) => n === "study")[0];
+  await forced.goto(`${BASE}${study}`);
+  await forced.getByRole("button", { name: "Εύκολο κείμενο" }).waitFor();
+  await check(forced, "study-forced-colors", "forced", "phone");
+  const toggles = await forced.evaluate(() => {
+    const look = (el) => {
+      const st = getComputedStyle(el);
+      const tick = [...el.querySelectorAll("svg")].some((s) => s.classList.contains("tick") && getComputedStyle(s).display !== "none");
+      return { border: `${st.borderStyle} ${st.borderWidth}`, outline: `${st.outlineStyle} ${st.outlineWidth}`, tick };
+    };
+    const on = document.querySelector('.btn-toggle[aria-pressed="true"]');
+    const off = document.querySelector('.btn-toggle[aria-pressed="false"]');
+    return on && off ? { on: look(on), off: look(off) } : null;
+  });
+  if (!toggles || (!toggles.on.tick && JSON.stringify(toggles.on) === JSON.stringify(toggles.off))) {
+    problems.push(`[forced colors] study: το επιλεγμένο «Εύκολο κείμενο/Πρωτότυπο» μοιάζει με το άλλο`);
+  }
+  const steps = await forced.evaluate(() => {
+    const on = document.querySelector(".step-on"), off = document.querySelector(".step-off");
+    return on && off ? [getComputedStyle(on).fill, getComputedStyle(off).fill] : null;
+  });
+  if (steps && steps[0] === steps[1]) problems.push(`[forced colors] study: τα σκαλοπάτια του επιπέδου φαίνονται όλα ίδια`);
+  await forced.goto(`${BASE}/progress`);
+  await forced.locator(".chart").first().waitFor();
+  const bars = await forced.evaluate(() => {
+    const bar = document.querySelector(".chart .bar");
+    return bar ? getComputedStyle(bar).fill : null;
+  });
+  if (!bars || bars === "none" || bars === "rgba(0, 0, 0, 0)") problems.push(`[forced colors] progress: οι μπάρες του γραφήματος δεν φαίνονται`);
+  await check(forced, "progress-forced-colors", "forced", "phone");
+
+  // The chart on a narrow screen: text that grows with the settings (1.4.4),
+  // a pop-up that stays inside and closes with Escape (1.4.13, 1.4.10).
+  const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, locale: "el-GR" })).newPage();
+  await narrow.goto(`${BASE}/progress`);
+  const chart = narrow.locator(".chart").first();
+  await chart.waitFor();
+  if (await chart.locator("svg text").count()) problems.push(`[chart] progress: κείμενο μέσα στο SVG (δεν μεγαλώνει με τις ρυθμίσεις)`);
+  const lastBar = chart.locator(".chart-box svg g.day").last();
+  if (await lastBar.count()) {
+    await lastBar.hover();
+    const tip = chart.locator(".tooltip");
+    await tip.waitFor();
+    const inside = await narrow.evaluate(() => {
+      const t = document.querySelector(".tooltip").getBoundingClientRect();
+      const box = document.querySelector(".chart-box").getBoundingClientRect();
+      return t.left >= box.left - 1 && t.right <= box.right + 1;
+    });
+    if (!inside) problems.push(`[chart] progress: το αναδυόμενο βγαίνει έξω από το γράφημα`);
+    await narrow.keyboard.press("Escape");
+    if (await tip.count()) problems.push(`[chart] progress: το αναδυόμενο δεν κλείνει με Escape`);
+  } else {
+    problems.push(`[chart] progress: δεν βρέθηκαν μπάρες (g.day) για τον έλεγχο`);
+  }
+
+  await browser.close();
+  await api("/settings", "PUT", settings);
+}
+
+const LAYOUT_ONLY = process.env.A11Y_LAYOUT_ONLY === "1";
+if (!LAYOUT_ONLY) {
+  for (const theme of ["normal", "contrast"]) {
+    for (const device of ["phone", "laptop"]) await run(theme, device);
+  }
+}
+await layout();
 
 let total = 0;
 for (const r of results) {

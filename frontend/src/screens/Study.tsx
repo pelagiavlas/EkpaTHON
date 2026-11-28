@@ -9,6 +9,7 @@ import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Sup
 import { LevelChoice } from "./Course";
 import { sectionLabel } from "./Chapter";
 import { ReviewLabel } from "./Feedback";
+import { ToggleButton } from "../components/OptionGroup";
 import { useSettings } from "../settings";
 import type { Milestone, Study, Support } from "../types";
 import { useLoad } from "../useLoad";
@@ -129,14 +130,14 @@ function StudySection({ id }: { id: string }) {
 
           {/* "Εύκολο κείμενο" is always here, at every level, in the same place. */}
           <div className="toggle" role="group" aria-label="Πώς θέλεις να δεις το κείμενο">
-            <button type="button" className="btn btn-toggle" aria-pressed={shown === "easy"} onClick={() => switchMode("easy")}>
+            <ToggleButton pressed={shown === "easy"} onClick={() => switchMode("easy")}>
               <Sparkles aria-hidden="true" />
               Εύκολο κείμενο
-            </button>
-            <button type="button" className="btn btn-toggle" aria-pressed={shown === "original"} onClick={() => switchMode("original")}>
+            </ToggleButton>
+            <ToggleButton pressed={shown === "original"} onClick={() => switchMode("original")}>
               <FileText aria-hidden="true" />
               Πρωτότυπο
-            </button>
+            </ToggleButton>
           </div>
 
           {shown === "easy" ? (
@@ -224,10 +225,9 @@ function LevelPreview({ value, real, onChange }: { value: number | null; real: n
       </h2>
       <div className="toggle" role="group" aria-label="Δες την ενότητα με άλλο τρόπο μελέτης">
         {[1, 2, 3, 4].map((l) => (
-          <button key={l} type="button" className="btn btn-toggle" aria-pressed={(value ?? real) === l}
-            onClick={() => onChange(l === real ? null : l)}>
+          <ToggleButton key={l} pressed={(value ?? real) === l} onClick={() => onChange(l === real ? null : l)}>
             {LEVELS[l].name}
-          </button>
+          </ToggleButton>
         ))}
       </div>
       {value !== null && (
