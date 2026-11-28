@@ -131,6 +131,11 @@ async function run(theme, device) {
   const viewport = device === "phone" ? { width: 390, height: 844 } : { width: 1280, height: 900 };
   const context = await browser.newContext({ viewport, locale: "el-GR" });
   const page = await context.newPage();
+  // Every settings save from the page, to explain a "settings changed" problem if one appears.
+  const saves = [];
+  page.on("request", (r) => {
+    if (r.method() === "PUT" && r.url().endsWith("/api/settings")) saves.push(`${new URL(page.url()).pathname}: ${r.postData()}`);
+  });
   const go = async (path, name) => {
     await page.goto(`${BASE}${path}`);
     await check(page, name, theme, device);
@@ -154,11 +159,13 @@ async function run(theme, device) {
   };
   await go("/setup-together", "setup-intro");
   await page.getByRole("button", { name: "Ξεκίνα" }).click();
-  for (const name of ["setup-font", "setup-colours", "setup-read"]) {
-    await page.getByRole("heading", { level: 1 }).waitFor();
+  // Wait for each step's own title: the previous step's h1 is still there for a moment.
+  for (const [name, title] of [["setup-font", "Ποιο μέγεθος γραμμάτων"], ["setup-colours", "Ποια χρώματα"], ["setup-read", "Σε βοηθά να ακούς"]]) {
+    await page.getByRole("heading", { level: 1, name: new RegExp(title) }).waitFor();
     await check(page, name, theme, device);
     await page.getByRole("button", { name: "Συνέχεια" }).click();
   }
+  await page.getByRole("heading", { level: 1, name: /να βλέπει την πρόοδό σου/ }).waitFor();
   await page.getByLabel("Ναι", { exact: true }).check();
   await page.getByLabel("Πώς τον λένε ή πώς τη λένε;").fill("Ελένη");
   await page.getByRole("button", { name: "Δώσε πρόσβαση" }).click();
@@ -292,8 +299,9 @@ async function run(theme, device) {
   await page.getByText(`Η εξήγηση για «${word}» αποθηκεύτηκε`).waitFor();
   await focusLost("ουρά «Αποθήκευση εξήγησης»");
   await check(page, "review-queue-after", theme, device);
-  await go("/", "today-answers");
-  if (!(await page.locator("#card-answers").count())) problems.push(`[${device}/${theme}] «Σήμερα»: δεν φάνηκε η κάρτα «Απαντήσεις από ανθρώπους»`);
+  await go("/", "today-notifications");
+  if (!(await page.locator("#card-notifications").count())) problems.push(`[${device}/${theme}] «Σήμερα»: δεν φάνηκε η κάρτα «Ειδοποιήσεις»`);
+  await go("/notifications", "notifications");
   await api(`/supporters/${reviewer.id}`, "DELETE");
 
   // --- A formula (3.3, Easy-to-Read): its symbols are read in Greek ----------------------------
@@ -348,7 +356,9 @@ async function run(theme, device) {
     problems.push(`[${device}/${theme}] settings differ between levels: ${JSON.stringify(looks)}`);
   }
   const saved = await api("/settings");
-  if (JSON.stringify(saved) !== JSON.stringify(chosen)) problems.push(`[${device}/${theme}] settings changed: ${JSON.stringify(saved)}`);
+  if (JSON.stringify(saved) !== JSON.stringify(chosen)) {
+    problems.push(`[${device}/${theme}] settings changed: ${JSON.stringify(saved)} (saves from the page: ${saves.join(" | ") || "none"})`);
+  }
   await setLevel(sec["3.4"], 1);
 
   await go("/progress", "progress");

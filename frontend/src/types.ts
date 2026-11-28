@@ -301,11 +301,11 @@ export interface ReviewQueue {
   words: QueueWord[];
 }
 
-export interface AnswerNews {
-  kind: "word" | "report";
-  section_id: number;
-  section_label: string;
-  word: string | null;
-  gloss: string | null;
-  about_label: string | null;
+export interface AppNotification {
+  id: number;
+  kind: "word" | "report" | "reply";
+  text: string;
+  link: string;
+  created_at: string;
+  read: boolean;
 }

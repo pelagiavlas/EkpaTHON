@@ -10,11 +10,12 @@ from sqlmodel import Session, select
 from app.config import load_config
 from app.content.rules import load_glossary, strip_accents
 from app.db import get_session
-from app.models import ContentReport, Question, Section, SupporterAccess, UnknownWord
+from app.models import ContentReport, Notification, Question, Section, SupporterAccess, UnknownWord
+from app.notify import notify
 from app.routers.courses import get_or_404
 from app.routers.study import easy_read
 from app.schemas import (
-    AnswerNewsOut, ExplainIn, HelpContact, HelpOut, QueueOut, QueueReportOut, QueueWordOut, ReportIn, ReportOut, WordIn,
+    ExplainIn, HelpContact, HelpOut, NotificationOut, QueueOut, QueueReportOut, QueueWordOut, ReportIn, ReportOut, WordIn,
     WordOut,
 )
 
@@ -130,7 +131,11 @@ def review_queue(token: str, session: Session = Depends(get_session)):
 def resolve_report(token: str, report_id: int, session: Session = Depends(get_session)):
     _supporter(session, token)
     report = get_or_404(session, ContentReport, report_id, "Δεν βρέθηκε η αναφορά")
-    report.resolved_at = report.resolved_at or datetime.now()
+    if report.resolved_at is None:
+        report.resolved_at = datetime.now()
+        section = session.get(Section, report.section_id)
+        notify(session, "report", f"Ελέγχθηκε αυτό που είπες για «{ABOUT_LABELS[report.about]}» στην ενότητα {_label(section)}.",
+               f"/sections/{section.id}")
     session.add(report)
     session.commit()
     return Response(status_code=204)
@@ -142,35 +147,28 @@ def explain_word(token: str, word_id: int, body: ExplainIn, session: Session = D
     word = get_or_404(session, UnknownWord, word_id, "Δεν βρέθηκε η λέξη")
     word.gloss = body.gloss
     word.resolved_at = datetime.now()
-    word.seen = False
     session.add(word)
+    notify(session, "word", f"Η λέξη «{word.word}»: {word.gloss}", f"/sections/{word.section_id}")
     session.commit()
     return Response(status_code=204)
 
 
-# --- answers from people, for «Σήμερα» --------------------------------------------------
+# --- notifications («Σήμερα» and «Ειδοποιήσεις») ---------------------------------------
 
-def _news(session: Session) -> tuple[list[ContentReport], list[UnknownWord]]:
-    reports = session.exec(select(ContentReport).where(ContentReport.resolved_at != None, ContentReport.seen == False)).all()  # noqa: E711, E712
-    words = session.exec(select(UnknownWord).where(UnknownWord.resolved_at != None, UnknownWord.seen == False)).all()  # noqa: E711, E712
-    return list(reports), list(words)
-
-
-@router.get("/answers", response_model=list[AnswerNewsOut])
-def answers_from_people(session: Session = Depends(get_session)):
-    reports, words = _news(session)
-    out = [AnswerNewsOut(kind="word", section_id=w.section_id, section_label=_label(session.get(Section, w.section_id)),
-                         word=w.word, gloss=w.gloss) for w in words]
-    out += [AnswerNewsOut(kind="report", section_id=r.section_id, section_label=_label(session.get(Section, r.section_id)),
-                          about_label=ABOUT_LABELS[r.about]) for r in reports]
-    return out
+@router.get("/notifications", response_model=list[NotificationOut])
+def notifications(all: bool = False, session: Session = Depends(get_session)):
+    query = select(Notification).order_by(Notification.created_at.desc(), Notification.id.desc())
+    if not all:
+        query = query.where(Notification.read_at == None)  # noqa: E711
+    return [NotificationOut(id=n.id, kind=n.kind, text=n.text, link=n.link, created_at=n.created_at,
+                            read=n.read_at is not None) for n in session.exec(query)]
 
 
-@router.post("/answers/seen", status_code=204)
-def answers_seen(session: Session = Depends(get_session)):
-    reports, words = _news(session)
-    for row in [*reports, *words]:
-        row.seen = True
-        session.add(row)
+@router.post("/notifications/read", status_code=204)
+def notifications_read(session: Session = Depends(get_session)):
+    now = datetime.now()
+    for n in session.exec(select(Notification).where(Notification.read_at == None)):  # noqa: E711
+        n.read_at = now
+        session.add(n)
     session.commit()
     return Response(status_code=204)

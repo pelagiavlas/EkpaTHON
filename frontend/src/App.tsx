@@ -18,6 +18,7 @@ import { NotFound } from "./screens/NotFound";
 import { HelpScreen, ReportScreen, WordScreen } from "./screens/Feedback";
 import { ReviewQueueScreen } from "./screens/Review";
 import { SetupTogether } from "./screens/SetupTogether";
+import { NotificationsScreen } from "./screens/Notifications";
 
 // No questions and no test before first use: the app opens straight on "Σήμερα".
 export function App() {
@@ -44,6 +45,7 @@ export function App() {
         <Route path="/sections/:id/word" element={<SectionPlace><WordScreen /></SectionPlace>} />
         <Route path="/help" element={<HelpScreen />} />
         <Route path="/setup-together" element={<SetupTogether />} />
+        <Route path="/notifications" element={<NotificationsScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/text" element={<SettingsText />} />

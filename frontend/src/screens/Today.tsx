@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, Clock, FilePlus2, Info, ListChecks, MessageCircle, Sun, X,
+  Bell, BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, Clock, FilePlus2, Info, ListChecks, Sun, X,
   type LucideIcon,
 } from "lucide-react";
 import { api, errorText } from "../api";
@@ -9,7 +9,7 @@ import { Screen } from "../components/Screen";
 import { Loading, Notice } from "../components/common";
 import { useClock, type Moment } from "../demo";
 import { useSettings } from "../settings";
-import type { AnswerNews, ConfirmResult, Today } from "../types";
+import type { AppNotification, ConfirmResult, Today } from "../types";
 import { useLoad } from "../useLoad";
 import { ToggleButton } from "../components/OptionGroup";
 
@@ -42,7 +42,7 @@ export function TodayScreen() {
           <BeforeCard data={data} />
           <AfterCard data={data} query={clock.query} onSaved={reload} />
           <NewMaterialCard data={data} />
-          <AnswersCard />
+          <NotificationsCard />
 
           {!data.next_class && !data.before && !data.after && data.new_material.length === 0 && (
             <p className="lead">Από τα μαθήματα δεν υπάρχει κάτι καινούργιο για σήμερα. Μπορείς να συνεχίσεις από τα μαθήματά σου όποτε θέλεις.</p>
@@ -263,35 +263,29 @@ function NewMaterialCard({ data }: { data: Today }) {
   );
 }
 
-/** Step 7: what a person answered from the review queue: a word explained, a report checked.
- *  Shown once: after it is on the screen it is marked as seen. */
-function AnswersCard() {
-  const { data } = useLoad<AnswerNews[]>("/answers");
+/** New notifications (a word explained, a report checked, a reply): shown once, then marked as read.
+ *  All of them stay in «Ειδοποιήσεις». */
+function NotificationsCard() {
+  const { data } = useLoad<AppNotification[]>("/notifications");
   const marked = useRef(false);
   useEffect(() => {
     if (data?.length && !marked.current) {
       marked.current = true;
-      api.post("/answers/seen").catch(() => undefined);
+      api.post("/notifications/read").catch(() => undefined);
     }
   }, [data]);
   if (!data?.length) return null;
   return (
-    <Card id="card-answers" icon={MessageCircle} title="Απαντήσεις από ανθρώπους">
+    <Card id="card-notifications" icon={Bell} title="Ειδοποιήσεις">
       <ul className="plain-list">
-        {data.map((a, i) => (
-          <li key={i}>
-            {a.kind === "word" ? (
-              <>Η λέξη «{a.word}»: {a.gloss}</>
-            ) : (
-              <>Ελέγχθηκε αυτό που είπες για «{a.about_label}».</>
-            )}{" "}
-            <Link className="text-link" to={`/sections/${a.section_id}`}>
-              Πήγαινε στην ενότητα {a.section_label}
-            </Link>
+        {data.map((n) => (
+          <li key={n.id}>
+            {n.text}{" "}
+            <Link className="text-link" to={n.link}>Δες το<span className="sr-only">: {n.text}</span></Link>
           </li>
         ))}
       </ul>
+      <p><Link className="text-link" to="/notifications">Όλες οι ειδοποιήσεις</Link></p>
     </Card>
   );
 }
-

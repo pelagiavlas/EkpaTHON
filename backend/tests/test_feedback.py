@@ -139,8 +139,8 @@ def test_checking_a_report_clears_the_label_and_tells_the_student(client, sectio
     assert done.status_code == 204
     assert client.get(f"/api/sections/{section}/study").json()["review"]["status"] == "reviewed"
     assert client.get(f"/api/shared/{supporter['token']}/review").json()["reports"] == []
-    news = client.get("/api/answers").json()
-    assert len(news) == 1 and news[0]["kind"] == "report" and news[0]["section_id"] == section
+    news = client.get("/api/notifications").json()
+    assert len(news) == 1 and news[0]["kind"] == "report" and news[0]["link"] == f"/sections/{section}"
 
 
 def test_an_explained_word_is_found_next_time_and_tells_the_student(client, sections, supporter):
@@ -153,7 +153,7 @@ def test_an_explained_word_is_found_next_time_and_tells_the_student(client, sect
     assert ok.status_code == 204
     again = client.post(f"/api/sections/{section}/unknown-words", json={"word": "Ετερογένεια"}).json()
     assert again["gloss"].startswith("όταν τα πράγματα")
-    news = client.get("/api/answers").json()
-    assert [(n["kind"], n["word"]) for n in news] == [("word", "ετερογένεια")]
-    client.post("/api/answers/seen")
-    assert client.get("/api/answers").json() == []
+    news = client.get("/api/notifications").json()
+    assert [n["kind"] for n in news] == ["word"] and "ετερογένεια" in news[0]["text"]
+    client.post("/api/notifications/read")
+    assert client.get("/api/notifications").json() == []

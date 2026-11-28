@@ -221,7 +221,6 @@ class ContentReport(SQLModel, table=True):
     text: str = ""
     created_at: datetime = Field(default_factory=datetime.now)
     resolved_at: datetime | None = None  # a supporter checked it (review queue)
-    seen: bool = False  # the student has seen that it was checked («Σήμερα»)
 
 
 class UnknownWord(SQLModel, table=True):
@@ -233,5 +232,16 @@ class UnknownWord(SQLModel, table=True):
     gloss: str | None = None  # the explanation found when the student asked, or written by a supporter
     created_at: datetime = Field(default_factory=datetime.now)
     resolved_at: datetime | None = None  # a supporter wrote the explanation (review queue)
-    seen: bool = False  # the student has seen the new explanation («Σήμερα»)
+
+
+class Notification(SQLModel, table=True):
+    """Something that happened for the student: a word explained, a report checked, a reply.
+    Shown once on «Σήμερα», then kept in «Ειδοποιήσεις». Only inside the app: no push, no email."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    kind: str  # "word" | "report" | "reply"
+    text: str
+    link: str  # a path inside the app, e.g. /sections/3
+    created_at: datetime = Field(default_factory=datetime.now)
+    read_at: datetime | None = None
 

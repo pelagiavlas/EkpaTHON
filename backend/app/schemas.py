@@ -493,13 +493,10 @@ class ExplainIn(BaseModel):
         return gloss.strip()
 
 
-class AnswerNewsOut(BaseModel):
-    """Something a person answered, shown once on «Σήμερα»."""
-
-    kind: Literal["word", "report"]
-    section_id: int
-    section_label: str
-    word: str | None = None
-    gloss: str | None = None
-    about_label: str | None = None
-
+class NotificationOut(BaseModel):
+    id: int
+    kind: str
+    text: str
+    link: str
+    created_at: datetime
+    read: bool
