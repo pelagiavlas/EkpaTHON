@@ -85,6 +85,14 @@ class SectionSummary(BaseModel):
     has_proposal: bool
 
 
+class KnownStartOut(BaseModel):
+    message: str
+
+
+class KnownStartIn(BaseModel):
+    accept: bool
+
+
 class DocumentOut(BaseModel):
     id: int
     course_id: int
@@ -94,6 +102,7 @@ class DocumentOut(BaseModel):
     sections: list[SectionSummary]
     concepts_known: int = 0  # "Ξέρεις ήδη 3 από τις 5 έννοιες αυτού του κεφαλαίου"
     concepts_total: int = 0
+    known_start: KnownStartOut | None = None  # an offer to start with less support; the student decides
 
 
 # --- study ----------------------------------------------------------------
@@ -265,11 +274,16 @@ class ConceptOut(BaseModel):
     label: str
 
 
+class ConceptProgress(ConceptOut):
+    learned_in: str | None = None  # "στην ενότητα 2.2", only for concepts that are known
+
+
 class SectionLevel(BaseModel):
     id: int
     label: str
     level: int
     level_name: str
+    started: bool = False  # no attempt yet: "Δεν ξεκίνησε ακόμα", not a support level
 
 
 class ChapterLevels(BaseModel):
@@ -284,23 +298,37 @@ class LevelStep(BaseModel):
     to_level: int
 
 
-class CourseProgress(BaseModel):
+class CourseSummary(BaseModel):
+    """One card on the overview: a sentence, how many concepts are known, a link to the details."""
+
     id: int
     name: str
     icon: str
-    chapters: list[ChapterLevels]
-    days: list[DayPoint]
-    weeks: list[WeekPoint]
-    level_history: list[LevelStep]
     message: str
-    concepts: list[ConceptOut] = []
+    concepts_known: int
+    concepts_total: int
 
 
 class ProgressOut(BaseModel):
     simulated: bool
+    message: str  # "Σε όλα τα μαθήματα, ..."
+    courses: list[CourseSummary]
+    milestones: list[MilestoneOut]  # newest first
+
+
+class CourseProgress(BaseModel):
+    """The details of one course (/progress/{course_id})."""
+
+    id: int
+    name: str
+    icon: str
+    simulated: bool
     message: str
-    courses: list[CourseProgress]
-    milestones: list[MilestoneOut]
+    days: list[DayPoint]
+    enough_days: bool  # at least 4 days with answers, else no chart
+    concepts: list[ConceptProgress]
+    chapters: list[ChapterLevels]
+    level_history: list[LevelStep]
 
 
 # --- supporter ------------------------------------------------------------

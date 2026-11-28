@@ -11,25 +11,35 @@ from app.db import get_session
 from app.learning import service
 from app.models import Course, Milestone, Profile, SupporterAccess
 from app.routers.courses import get_or_404
-from app.schemas import ProgressOut, Settings, SupporterIn, SupporterOut
+from app.schemas import CourseProgress, ProgressOut, Settings, SupporterIn, SupporterOut
 
 router = APIRouter(tags=["progress, settings & supporter"])
 
 
 def build_progress(session: Session, today: date, impersonal: bool = False) -> ProgressOut:
     courses = session.exec(select(Course).order_by(Course.created_at)).all()
-    milestones = [] if impersonal else session.exec(select(Milestone).order_by(Milestone.created_at)).all()
+    milestones = [] if impersonal else session.exec(select(Milestone).order_by(Milestone.created_at.desc())).all()
     return ProgressOut(
         simulated=service.has_simulated_data(session),
         message=service.overall_message(session, today, impersonal),
-        courses=[service.course_progress(session, c, today, impersonal) for c in courses],
+        courses=[service.course_summary(session, c, today, impersonal) for c in courses],
         milestones=[service.milestone_out(m) for m in milestones],
     )
+
+
+def build_course_progress(session: Session, course_id: int, today: date, impersonal: bool = False) -> CourseProgress:
+    course = get_or_404(session, Course, course_id, "Δεν βρέθηκε το μάθημα")
+    return service.course_progress(session, course, today, impersonal)
 
 
 @router.get("/progress", response_model=ProgressOut)
 def progress(session: Session = Depends(get_session)):
     return build_progress(session, date.today())
+
+
+@router.get("/progress/{course_id}", response_model=CourseProgress)
+def course_progress(course_id: int, session: Session = Depends(get_session)):
+    return build_course_progress(session, course_id, date.today())
 
 
 @router.post("/milestones/{key}/seen", status_code=204)
@@ -95,10 +105,20 @@ def revoke_supporter(supporter_id: int, session: Session = Depends(get_session))
     session.commit()
 
 
-@router.get("/shared/{token}", response_model=ProgressOut)
-def shared_progress(token: str, session: Session = Depends(get_session)):
-    """What a supporter sees: support level and help per course. Never single answers."""
+def _check_access(session: Session, token: str) -> None:
     access = session.exec(select(SupporterAccess).where(SupporterAccess.token == token)).first()
     if access is None or access.revoked_at is not None:
         raise HTTPException(404, "Αυτή η πρόσβαση δεν ισχύει πια.")
+
+
+@router.get("/shared/{token}", response_model=ProgressOut)
+def shared_progress(token: str, session: Session = Depends(get_session)):
+    """What a supporter sees: support level and help per course. Never single answers."""
+    _check_access(session, token)
     return build_progress(session, date.today(), impersonal=True)
+
+
+@router.get("/shared/{token}/progress/{course_id}", response_model=CourseProgress)
+def shared_course_progress(token: str, course_id: int, session: Session = Depends(get_session)):
+    _check_access(session, token)
+    return build_course_progress(session, course_id, date.today(), impersonal=True)

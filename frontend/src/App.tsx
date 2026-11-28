@@ -10,7 +10,7 @@ import { ChapterScreen } from "./screens/Chapter";
 import { ChangeLevel, StudyScreen } from "./screens/Study";
 import { QuestionsScreen } from "./screens/Questions";
 import { ExamScreen } from "./screens/Exam";
-import { ProgressScreen, SharedProgress } from "./screens/Progress";
+import { CourseProgressScreen, ProgressScreen, SharedCourseProgress, SharedProgress } from "./screens/Progress";
 import { SettingsColors, SettingsHome, SettingsMotion, SettingsSound, SettingsText } from "./screens/Settings";
 import { SupporterScreen } from "./screens/Supporter";
 import { AccessibilityStatement } from "./screens/Statement";
@@ -53,6 +53,7 @@ export function App() {
         <Route path="/shared/:token/forum" element={<SupporterForumScreen />} />
         <Route path="/shared/:token/forum/:id" element={<SupporterThreadScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />
+        <Route path="/progress/:id" element={<CourseProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/text" element={<SettingsText />} />
         <Route path="/settings/colors" element={<SettingsColors />} />
@@ -60,6 +61,7 @@ export function App() {
         <Route path="/settings/motion" element={<SettingsMotion />} />
         <Route path="/settings/supporter" element={<SupporterScreen />} />
         <Route path="/shared/:token" element={<SharedProgress />} />
+        <Route path="/shared/:token/progress/:id" element={<SharedCourseProgress />} />
         <Route path="/shared/:token/review" element={<ReviewQueueScreen />} />
         <Route path="/accessibility" element={<AccessibilityStatement />} />
         <Route path="*" element={<NotFound />} />

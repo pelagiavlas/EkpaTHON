@@ -10,7 +10,7 @@
 
 import { chromium } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -61,7 +61,12 @@ async function check(page, name, theme, device) {
     [...document.querySelectorAll(".bottomnav a")].some((a) => a.scrollWidth > a.clientWidth + 1));
   if (overflow) problems.push(`[${device}/${theme}] ${name}: κείμενο που δεν χωράει (οριζόντιο scroll ή κομμένο μενού)`);
   // Knowledge is shown in words only: no numbers or percentages next to concepts.
-  const concepts = await page.locator(".concepts").allInnerTexts();
+  // ("Το έμαθες στην ενότητα 2.2" is a place, not a number about knowledge.)
+  const concepts = await page.evaluate(() => [...document.querySelectorAll(".concepts")].map((list) => {
+    const copy = list.cloneNode(true);
+    copy.querySelectorAll(".concept-where").forEach((el) => el.remove());
+    return copy.innerText;
+  }));
   if (concepts.some((c) => /\d/.test(c))) problems.push(`[${device}/${theme}] ${name}: αριθμός σε λίστα εννοιών`);
   // Names and language for screen readers (WCAG 3.1.2, 4.1.2, 2.4.6).
   const names = await page.evaluate(() => {
@@ -97,6 +102,7 @@ async function check(page, name, theme, device) {
     return {
       shortMonth: text.match(/\d{1,2} (Ιαν|Φεβ|Μαρ|Απρ|Μαΐ|Μαϊ|Ιουν|Ιουλ|Αυγ|Σεπ|Οκτ|Νοε|Δεκ)(?![α-ωά-ώΐΰϊϋ])/)?.[0],
       decimal: text.match(/\d+,\d+/)?.[0],
+      percent: text.match(/\d+\s?%/)?.[0],
       studying: /^\/(courses|chapters|sections)(\/|$)/.test(path),
       coursesCurrent: !!document.querySelector('.bottomnav a[href="/courses"][aria-current="page"]'),
       answering: /^\/sections\/\d+\/(questions|exam)$/.test(path),
@@ -105,6 +111,7 @@ async function check(page, name, theme, device) {
   });
   if (words.shortMonth) problems.push(`[${device}/${theme}] ${name}: συντομευμένος μήνας «${words.shortMonth}»`);
   if (words.decimal) problems.push(`[${device}/${theme}] ${name}: δεκαδικός αριθμός «${words.decimal}»`);
+  if (words.percent) problems.push(`[${device}/${theme}] ${name}: ποσοστό «${words.percent}» στο κείμενο`);
   if (words.studying && !words.coursesCurrent) problems.push(`[${device}/${theme}] ${name}: το «Μαθήματα» δεν φαίνεται ως τρέχουσα θέση`);
   if (words.answering && words.titleParts < 3) problems.push(`[${device}/${theme}] ${name}: ο τίτλος της σελίδας δεν λέει ποια ενότητα`);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${device}-${theme}-${name}.png`), fullPage: true });
@@ -205,6 +212,14 @@ async function run(theme, device) {
   const chapterId = page.url().split("/").pop();
   const chapter = await api(`/documents/${chapterId}`);
   const sec = Object.fromEntries(chapter.sections.map((s) => [s.number, s.id]));
+  // A new chapter whose concepts are known: an offer that names them, the student decides.
+  if (chapter.known_start) {
+    const offer = page.getByText(chapter.known_start.message);
+    if (!(await offer.isVisible().catch(() => false))) problems.push(`[${device}/${theme}] chapter: η πρόταση «Ξέρεις ήδη…» δεν φαίνεται`);
+    for (const label of ["Ναι, με λιγότερη υποστήριξη", "Όχι, κράτα το όπως είναι"]) {
+      if (!(await page.getByRole("button", { name: label }).count())) problems.push(`[${device}/${theme}] chapter: λείπει το κουμπί «${label}»`);
+    }
+  }
 
   // --- Level 1 (3.4): Easy-to-Read, explaining hints -------------------------------------------
   await setLevel(sec["3.4"], 1);
@@ -380,7 +395,54 @@ async function run(theme, device) {
   }
   await setLevel(sec["3.4"], 1);
 
+  // Πρόοδος: a short overview (at most 2 phone screens) and the details per course.
   await go("/progress", "progress");
+  if (device === "phone") {
+    // Measured with the default letter size and spacing; larger letters make every page longer.
+    await api("/settings", "PUT", { ...chosen, fontScale: 1, lineSpacing: 1.6 });
+    await page.reload();
+    await page.locator(".lead").waitFor();
+    const screens = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
+    if (screens > 2) problems.push(`[${device}/${theme}] progress: ${screens.toFixed(1)} οθόνες στο κινητό (στόχος: έως 2)`);
+    await api("/settings", "PUT", chosen);
+    await page.reload();
+    await page.locator(".lead").waitFor();
+  }
+  if (!(await page.getByText(/^Σε όλα τα μαθήματα/).count())) problems.push(`[${device}/${theme}] progress: η πρόταση δεν λέει «Σε όλα τα μαθήματα»`);
+  const allMilestones = page.locator("details.all-milestones > summary");
+  if (await allMilestones.count()) {
+    await allMilestones.click();
+    await check(page, "progress-all-milestones", theme, device);
+  }
+  for (const c of await api("/courses")) {
+    const details = await api(`/progress/${c.id}`);
+    await page.goto(`${BASE}/progress`);
+    await page.getByRole("link", { name: `Δες λεπτομέρειες για το μάθημα ${c.name}` }).click();
+    await page.getByRole("heading", { level: 1, name: c.name }).waitFor();
+    await focusLost(`progress → ${c.name}`);
+    await check(page, `progress-course-${c.id}`, theme, device);
+    const charted = await page.locator(".chart").count();
+    if (details.enough_days && !charted) problems.push(`[${device}/${theme}] progress ${c.name}: λείπει το γράφημα`);
+    if (!details.enough_days && (charted || !(await page.getByText("Μάζεψε λίγες ακόμα μέρες για να δεις γράφημα").count()))) {
+      problems.push(`[${device}/${theme}] progress ${c.name}: με λιγότερες από 4 μέρες πρέπει να έχει μόνο την πρόταση, όχι γράφημα`);
+    }
+    const sections = details.chapters.flatMap((ch) => ch.sections);
+    const levelsText = await page.locator(".section-levels").allInnerTexts();
+    if (sections.some((s) => !s.started) && !levelsText.join(" ").includes("Δεν ξεκίνησε ακόμα")) {
+      problems.push(`[${device}/${theme}] progress ${c.name}: οι ενότητες χωρίς προσπάθεια δεν λένε «Δεν ξεκίνησε ακόμα»`);
+    }
+    if (sections.some((s) => s.label === "Εισαγωγή") && !levelsText.join(" ").includes("Εισαγωγή")) {
+      problems.push(`[${device}/${theme}] progress ${c.name}: η εισαγωγή του κεφαλαίου δεν λέγεται «Εισαγωγή»`);
+    }
+    const changes = page.locator("details.level-changes > summary", { hasText: "Δες τις αλλαγές" });
+    if (details.level_history.length) {
+      if (!(await changes.count())) problems.push(`[${device}/${theme}] progress ${c.name}: το ιστορικό δεν είναι κλειστό πίσω από «Δες τις αλλαγές»`);
+      else {
+        await changes.click();
+        await check(page, `progress-course-${c.id}-changes`, theme, device);
+      }
+    }
+  }
   await go("/settings", "settings");
   await go("/settings/text", "settings-text");
   await go("/settings/sound", "settings-sound");
@@ -391,7 +453,23 @@ async function run(theme, device) {
   await go("/accessibility", "statement");
   const supporter = await api("/supporters", "POST", { name: "Έλεγχος" });
   await go(`/shared/${supporter.token}`, "shared");
+  const stats = (await api("/courses"))[0];
+  await page.getByRole("link", { name: `Δες λεπτομέρειες για το μάθημα ${stats.name}` }).click();
+  await page.getByRole("heading", { level: 1, name: stats.name }).waitFor();
+  await check(page, "shared-course", theme, device);
   await api(`/supporters/${supporter.id}`, "DELETE");
+
+  // The chapter offer, answered: the choice is said and focus stays on the page.
+  const fresh = await fetch(`${BASE}/api/courses/${stats.id}/documents`, {
+    method: "POST", body: (() => { const f = new FormData(); f.append("file", new Blob([readFileSync(PDF)], { type: "application/pdf" }), "k3.pdf"); return f; })(),
+  }).then((r) => r.json());
+  if (fresh.known_start) {
+    await page.goto(`${BASE}/chapters/${fresh.id}`);
+    await page.getByRole("button", { name: "Όχι, κράτα το όπως είναι" }).click();
+    await page.getByText("Εντάξει. Ο τρόπος μελέτης μένει όπως είναι.").waitFor();
+    await focusLost("chapter «Όχι, κράτα το όπως είναι»");
+    await check(page, "chapter-known-start-no", theme, device);
+  }
   await go("/nothing-here", "not-found");
 
   await browser.close();
@@ -406,13 +484,20 @@ const ZOOM_400 = { width: 320, height: 256 };
 const TEXT_SPACING = `* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
   p { margin-bottom: 2em !important; }`;
 
+async function chartedCourse() {
+  for (const c of await api("/courses")) if ((await api(`/progress/${c.id}`)).enough_days) return c.id;
+  problems.push("[chart] κανένα μάθημα δεν έχει αρκετές μέρες για γράφημα (seed_demo --reset;)");
+  return (await api("/courses"))[0].id;
+}
+
 async function layoutPaths() {
   const course = (await api("/courses"))[0];
   const chapter = (await api(`/courses/${course.id}/documents`))[0];
   const section = chapter.sections.find((s) => s.number === "3.4") ?? chapter.sections[0];
   return [
     ["/", "today"], ["/courses", "courses"], [`/sections/${section.id}`, "study"],
-    [`/sections/${section.id}/questions`, "questions"], ["/progress", "progress"], ["/settings", "settings"], ["/help", "help"],
+    [`/sections/${section.id}/questions`, "questions"], ["/progress", "progress"], [`/progress/${course.id}`, "progress-course"],
+    ["/settings", "settings"], ["/help", "help"],
   ];
 }
 
@@ -500,7 +585,8 @@ async function layout() {
     return on && off ? [getComputedStyle(on).fill, getComputedStyle(off).fill] : null;
   });
   if (steps && steps[0] === steps[1]) problems.push(`[forced colors] study: τα σκαλοπάτια του επιπέδου φαίνονται όλα ίδια`);
-  await forced.goto(`${BASE}/progress`);
+  const charted = await chartedCourse();
+  await forced.goto(`${BASE}/progress/${charted}`);
   await forced.locator(".chart").first().waitFor();
   const bars = await forced.evaluate(() => {
     const bar = document.querySelector(".chart .bar");
@@ -512,7 +598,7 @@ async function layout() {
   // The chart on a narrow screen: text that grows with the settings (1.4.4),
   // a pop-up that stays inside and closes with Escape (1.4.13, 1.4.10).
   const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, locale: "el-GR" })).newPage();
-  await narrow.goto(`${BASE}/progress`);
+  await narrow.goto(`${BASE}/progress/${charted}`);
   const chart = narrow.locator(".chart").first();
   await chart.waitFor();
   if (await chart.locator("svg text").count()) problems.push(`[chart] progress: κείμενο μέσα στο SVG (δεν μεγαλώνει με τις ρυθμίσεις)`);

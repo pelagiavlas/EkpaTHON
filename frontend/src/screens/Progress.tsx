@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CircleCheck, Flag, Hand, Info, TrendingDown } from "lucide-react";
+import { ChevronRight, CircleCheck, Flag, Info, TrendingDown } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { ConceptList, CourseIcon, LEVELS, LevelSteps, Loading, Notice } from "../components/common";
 import { useSettings } from "../settings";
-import type { CourseProgress, Progress } from "../types";
+import type { CourseProgress, CourseSummary, Milestone, Progress } from "../types";
 import { useLoad } from "../useLoad";
 
 // Full month names, never "24 Νοε" (WCAG 3.1.4).
@@ -21,32 +21,6 @@ export function aboutHints(x: number): string {
   return `${about}${n} ${n === 1 ? "υπόδειξη" : "υποδείξεις"} σε κάθε ερώτηση`;
 }
 const AboutHints = (x: number) => aboutHints(x).replace(/^./, (c) => c.toUpperCase());
-
-/** Each week as a row of hands: one hand = one hint per question. Text says the same thing. */
-function WeekHands({ course }: { course: CourseProgress }) {
-  return (
-    <ul className="weeks">
-      {course.weeks.map((w) => {
-        const hands = w.hints_per_question === null ? 0 : Math.round(w.hints_per_question);
-        return (
-          <li key={w.label} className="week">
-            <span className="week-label">{w.label}</span>
-            <span className="hands" aria-hidden="true">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Hand key={i} className={i < hands ? "hand-on" : "hand-off"} />
-              ))}
-            </span>
-            <span className="week-value">
-              {w.hints_per_question === null
-                ? "Δεν υπάρχουν απαντήσεις"
-                : `${AboutHints(w.hints_per_question)} (${w.questions} ερωτήσεις)`}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 /** Daily bars: hints per question. One series, so no legend. Every word is HTML, so it grows with the
  *  letter-size setting (WCAG 1.4.4); the SVG has only lines and bars. Hovering shows a day; the table
@@ -146,55 +120,6 @@ function DailyChart({ course }: { course: CourseProgress }) {
   );
 }
 
-function CourseCard({ course }: { course: CourseProgress }) {
-  return (
-    <section className="panel" aria-labelledby={`course-${course.id}`}>
-      <h2 id={`course-${course.id}`} className="with-icon">
-        <CourseIcon name={course.icon} />
-        {course.name}
-      </h2>
-      <Notice tone={course.message.includes("λιγότερη") ? "success" : "info"} icon={course.message.includes("λιγότερη") ? TrendingDown : Info}>
-        <p>{course.message}</p>
-      </Notice>
-      <WeekHands course={course} />
-      <DailyChart course={course} />
-      {course.concepts.length > 0 && (
-        <>
-          <h3>Έννοιες</h3>
-          <ConceptList concepts={course.concepts} />
-        </>
-      )}
-      <h3>Τρόπος μελέτης σε κάθε ενότητα</h3>
-      {course.chapters.map((ch) => (
-        <div key={ch.title} className="chapter-levels">
-          <p className="chapter-title">{ch.title}</p>
-          <ul className="section-levels">
-            {ch.sections.map((s) => (
-              <li key={s.id}>
-                <span className="section-name">{s.label}</span>
-                <LevelSteps level={s.level} compact />
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-      {course.level_history.length > 0 && (
-        <>
-          <h3>Αλλαγές στον τρόπο μελέτης</h3>
-          <ul className="history">
-            {course.level_history.map((h) => (
-              <li key={`${h.at}-${h.section}`}>
-                <CircleCheck aria-hidden="true" />
-                {dayFmt.format(new Date(h.at))}, {h.section}: από «{LEVELS[h.from_level].name}» σε «{LEVELS[h.to_level].name}»
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
 function SimulatedBanner() {
   return (
     <Notice tone="info" icon={Info}>
@@ -205,34 +130,66 @@ function SimulatedBanner() {
   );
 }
 
-function ProgressBody({ data, impersonal = false }: { data: Progress; impersonal?: boolean }) {
+// --- /progress: one sentence for all courses, the latest milestone, one card per course ------
+
+function Milestones({ milestones }: { milestones: Milestone[] }) {
+  if (!milestones.length) return null;
+  const [latest, ...rest] = milestones;
   return (
-    <>
-      {data.simulated && <SimulatedBanner />}
-      <p className="lead">{data.message}</p>
-      <p>
-        {impersonal
-          ? "Κάθε εικονίδιο χεριού = μία υπόδειξη ανά ερώτηση. Λιγότερα εικονίδια σημαίνουν λιγότερη βοήθεια."
-          : "Κάθε εικονίδιο χεριού = μία υπόδειξη ανά ερώτηση. Λιγότερα εικονίδια σημαίνουν ότι χρειάζεσαι λιγότερη βοήθεια."}
-      </p>
-      {data.milestones.length > 0 && (
-        <section className="panel" aria-labelledby="milestones-title">
-          <h2 id="milestones-title" className="with-icon">
-            <Flag aria-hidden="true" />
-            Τα ορόσημά σου
-          </h2>
+    <section className="panel" aria-labelledby="milestones-title">
+      <h2 id="milestones-title" className="with-icon">
+        <Flag aria-hidden="true" />
+        Το πιο πρόσφατο ορόσημο
+      </h2>
+      <p>{dayFmt.format(new Date(latest.created_at))}: {latest.text}</p>
+      {rest.length > 0 && (
+        <details className="all-milestones">
+          <summary>Δες όλα τα ορόσημα</summary>
           <ul className="history">
-            {data.milestones.map((m) => (
+            {rest.map((m) => (
               <li key={m.key}>
                 <Flag aria-hidden="true" />
                 {dayFmt.format(new Date(m.created_at))}: {m.text}
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
+    </section>
+  );
+}
+
+function CourseCard({ course, to, impersonal }: { course: CourseSummary; to: string; impersonal: boolean }) {
+  const less = course.message.includes("λιγότερη");
+  return (
+    <section className="panel course-progress" aria-labelledby={`course-${course.id}`}>
+      <h2 id={`course-${course.id}`} className="with-icon">
+        <CourseIcon name={course.icon} />
+        {course.name}
+      </h2>
+      <p className="with-icon">
+        {less ? <TrendingDown aria-hidden="true" /> : <Info aria-hidden="true" />}
+        <span>{course.message}</span>
+      </p>
+      {course.concepts_total > 0 && (
+        <p>{impersonal ? "Ξέρει" : "Ξέρεις"} {course.concepts_known} από τις {course.concepts_total} έννοιες.</p>
+      )}
+      <Link className="btn" to={to}>
+        Δες λεπτομέρειες για το μάθημα {course.name}
+        <ChevronRight aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
+
+function ProgressBody({ data, detailsPath, impersonal = false }: { data: Progress; detailsPath: (id: number) => string; impersonal?: boolean }) {
+  return (
+    <>
+      {data.simulated && <SimulatedBanner />}
+      <p className="lead">{data.message}</p>
+      {!impersonal && <Milestones milestones={data.milestones} />}
       {data.courses.map((c) => (
-        <CourseCard key={c.id} course={c} />
+        <CourseCard key={c.id} course={c} to={detailsPath(c.id)} impersonal={impersonal} />
       ))}
     </>
   );
@@ -250,12 +207,92 @@ export function ProgressScreen() {
     >
       {error && <Notice tone="error" live>{error}</Notice>}
       {!data && !error && <Loading />}
-      {data && <ProgressBody data={data} />}
+      {data && <ProgressBody data={data} detailsPath={(id) => `/progress/${id}`} />}
     </Screen>
   );
 }
 
-/** What a supporter sees, only with the student's consent: levels and help per course. */
+// --- /progress/{course}: the details of one course ---------------------------------------------
+
+function CourseDetails({ course, impersonal = false }: { course: CourseProgress; impersonal?: boolean }) {
+  const less = course.message.includes("λιγότερη");
+  return (
+    <>
+      {course.simulated && <SimulatedBanner />}
+      <Notice tone={less ? "success" : "info"} icon={less ? TrendingDown : Info}>
+        <p>{course.message}</p>
+      </Notice>
+
+      <h2>Βοήθεια κάθε μέρα</h2>
+      {course.enough_days ? (
+        <DailyChart course={course} />
+      ) : (
+        <p>{impersonal ? "Χρειάζονται λίγες ακόμα μέρες για να φανεί γράφημα." : "Μάζεψε λίγες ακόμα μέρες για να δεις γράφημα."}</p>
+      )}
+
+      {course.concepts.length > 0 && (
+        <>
+          <h2>Έννοιες</h2>
+          <ConceptList concepts={course.concepts} learned={impersonal ? "Το έμαθε" : "Το έμαθες"} />
+        </>
+      )}
+
+      <h2>Τρόπος μελέτης σε κάθε ενότητα</h2>
+      {course.chapters.map((ch) => (
+        <div key={ch.title} className="chapter-levels">
+          <p className="chapter-title">{ch.title}</p>
+          <ul className="section-levels">
+            {ch.sections.map((s) => (
+              <li key={s.id}>
+                <span className="section-name">{s.label}</span>
+                {s.started ? <LevelSteps level={s.level} compact /> : <span className="not-started">Δεν ξεκίνησε ακόμα</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+
+      {course.level_history.length > 0 && (
+        <>
+          <h2>Αλλαγές στον τρόπο μελέτης</h2>
+          <details className="level-changes">
+            <summary>Δες τις αλλαγές</summary>
+            <ul className="history">
+              {course.level_history.map((h) => (
+                <li key={`${h.at}-${h.section}`}>
+                  <CircleCheck aria-hidden="true" />
+                  {dayFmt.format(new Date(h.at))}, {h.section}: από «{LEVELS[h.from_level].name}» σε «{LEVELS[h.to_level].name}»
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </>
+  );
+}
+
+export function CourseProgressScreen() {
+  const { id } = useParams();
+  const { data, error } = useLoad<CourseProgress>(`/progress/${id}`);
+  const { settings } = useSettings();
+  return (
+    <Screen
+      title={data?.name ?? "Πρόοδος μαθήματος"}
+      back="/progress"
+      autoRead={settings.autoRead && !!data}
+      listen={data ? [{ text: data.message }] : undefined}
+    >
+      {error && <Notice tone="error" live>{error}</Notice>}
+      {!data && !error && <Loading />}
+      {data && <CourseDetails course={data} />}
+    </Screen>
+  );
+}
+
+// --- what a supporter sees, only with the student's consent ------------------------------------
+
+/** Levels and help per course; never single answers. */
 export function SharedProgress() {
   const { token } = useParams();
   const { data, error } = useLoad<Progress>(`/shared/${token}`);
@@ -273,7 +310,19 @@ export function SharedProgress() {
       </p>
       {error && <Notice tone="calm" live>{error}</Notice>}
       {!data && !error && <Loading />}
-      {data && <ProgressBody data={data} impersonal />}
+      {data && <ProgressBody data={data} detailsPath={(id) => `/shared/${token}/progress/${id}`} impersonal />}
+    </Screen>
+  );
+}
+
+export function SharedCourseProgress() {
+  const { token, id } = useParams();
+  const { data, error } = useLoad<CourseProgress>(`/shared/${token}/progress/${id}`);
+  return (
+    <Screen title={data?.name ?? "Πρόοδος μαθήματος"} hideNav back={`/shared/${token}`}>
+      {error && <Notice tone="calm" live>{error}</Notice>}
+      {!data && !error && <Loading />}
+      {data && <CourseDetails course={data} impersonal />}
     </Screen>
   );
 }

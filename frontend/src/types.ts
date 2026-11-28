@@ -65,6 +65,8 @@ export interface Chapter {
   sections: SectionSummary[];
   concepts_known: number;
   concepts_total: number;
+  /** "Ξέρεις ήδη … Θες να ξεκινήσεις με λιγότερη υποστήριξη;" The student decides. */
+  known_start: { message: string } | null;
 }
 
 /** How well a concept is known, in words only (the probability stays on the server). */
@@ -72,6 +74,8 @@ export interface Concept {
   concept: string;
   label_key: "learning" | "almost" | "known";
   label: string;
+  /** "στην ενότητα 2.2": only for concepts that are known (progress details). */
+  learned_in?: string | null;
 }
 
 export interface Block {
@@ -176,31 +180,38 @@ export interface Note {
   created_at: string;
 }
 
-export interface WeekPoint {
-  label: string;
-  start: string;
-  end: string;
-  questions: number;
-  hints_per_question: number | null;
-}
-
-export interface CourseProgress {
+/** One card on /progress. */
+export interface CourseSummary {
   id: number;
   name: string;
   icon: string;
-  chapters: { title: string; sections: { id: number; label: string; level: number; level_name: string }[] }[];
-  days: { day: string; questions: number; hints_per_question: number }[];
-  weeks: WeekPoint[];
-  level_history: { at: string; section: string; from_level: number; to_level: number }[];
   message: string;
-  concepts: Concept[];
+  concepts_known: number;
+  concepts_total: number;
 }
 
 export interface Progress {
   simulated: boolean;
+  /** "Σε όλα τα μαθήματα, …" */
   message: string;
-  courses: CourseProgress[];
+  courses: CourseSummary[];
+  /** Newest first. */
   milestones: Milestone[];
+}
+
+/** /progress/{course_id}: the details of one course. */
+export interface CourseProgress {
+  id: number;
+  name: string;
+  icon: string;
+  simulated: boolean;
+  message: string;
+  days: { day: string; questions: number; hints_per_question: number }[];
+  /** At least 4 days with answers; fewer: a sentence instead of a chart. */
+  enough_days: boolean;
+  concepts: Concept[];
+  chapters: { title: string; sections: { id: number; label: string; level: number; level_name: string; started: boolean }[] }[];
+  level_history: { at: string; section: string; from_level: number; to_level: number }[];
 }
 
 export interface Supporter {

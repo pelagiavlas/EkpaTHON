@@ -5,7 +5,7 @@ from datetime import date
 from fastapi.testclient import TestClient
 from sqlmodel import Session
 
-from app.routers.progress import build_progress
+from app.routers.progress import build_course_progress, build_progress
 from scripts.make_demo_pdf import CHAPTER
 from scripts.pdfgen import build_pdf
 from scripts.seed_demo import seed
@@ -16,16 +16,15 @@ def test_demo_story(engine, tmp_path, monkeypatch):
     with Session(engine) as session:
         seed(session)
         progress = build_progress(session, date.today())
-    stats = next(c for c in progress.courses if c.name == "Στατιστική")
-    psych = next(c for c in progress.courses if c.name == "Κοινωνική Ψυχολογία")
+        stats, psych = (build_course_progress(session, next(c.id for c in progress.courses if c.name == name), date.today())
+                        for name in ("Στατιστική", "Κοινωνική Ψυχολογία"))
 
     assert progress.simulated is True
     levels = {s.label: s.level for ch in stats.chapters for s in ch.sections}
     assert levels["2.1 Σημειακή εκτίμηση και δειγματοληπτικό σφάλμα"] == 3
     assert {s.level for ch in psych.chapters for s in ch.sections} == {1}
     assert len(stats.level_history) == 6
-    before, now = stats.weeks
-    assert now.hints_per_question < before.hints_per_question
+    assert stats.enough_days  # the demo has a chart
     assert "λιγότερη βοήθεια" in stats.message
 
 

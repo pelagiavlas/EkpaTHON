@@ -111,7 +111,8 @@ export function Loading({ text = "Φορτώνει..." }: { text?: string }) {
 const CONCEPT_ICONS = { learning: CircleDashed, almost: CircleDot, known: CircleCheck };
 
 /** Each concept with words and an icon: "Το μαθαίνεις", "Σχεδόν το ξέρεις", "Το ξέρεις". Never a percentage. */
-export function ConceptList({ concepts }: { concepts: Concept[] }) {
+/** `learned` ("Το έμαθες") is put before each known concept's `learned_in` ("στην ενότητα 2.2"). */
+export function ConceptList({ concepts, learned }: { concepts: Concept[]; learned?: string }) {
   if (!concepts.length) return null;
   return (
     <ul className="concepts">
@@ -122,6 +123,7 @@ export function ConceptList({ concepts }: { concepts: Concept[] }) {
             <Icon aria-hidden="true" />
             <span className="concept-name">{c.concept}</span>
             <span className="concept-label">{c.label}</span>
+            {learned && c.learned_in && <span className="concept-where">{learned} {c.learned_in}</span>}
           </li>
         );
       })}

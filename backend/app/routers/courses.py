@@ -15,7 +15,7 @@ from app.models import (
 )
 from app.content import SectionInput, get_provider
 from app.pdf import PdfError, pdf_to_sections
-from app.schemas import CourseIn, CourseOut, DocumentOut, SectionSummary, StrategyIn
+from app.schemas import CourseIn, CourseOut, DocumentOut, KnownStartIn, SectionSummary, StrategyIn
 
 router = APIRouter(tags=["courses & chapters"])
 
@@ -67,7 +67,7 @@ def document_out(session: Session, doc: Document) -> DocumentOut:
     known, total = service.concept_summary(session, doc.course_id, concepts)
     return DocumentOut(
         **doc.model_dump(include={"id", "course_id", "title", "filename", "uploaded_at"}), sections=summaries,
-        concepts_known=known, concepts_total=total,
+        concepts_known=known, concepts_total=total, known_start=service.known_start_offer(session, doc),
     )
 
 
@@ -213,6 +213,15 @@ def document_seen(document_id: int, session: Session = Depends(get_session)):
         doc.seen_at = datetime.now()
         session.add(doc)
         session.commit()
+
+
+@router.post("/documents/{document_id}/known-start", response_model=DocumentOut)
+def answer_known_start(document_id: int, body: KnownStartIn, session: Session = Depends(get_session)):
+    """The student's answer to "Ξέρεις ήδη ... Θες να ξεκινήσεις με λιγότερη υποστήριξη;" for the whole chapter."""
+    doc = get_or_404(session, Document, document_id, "Δεν βρέθηκε το κεφάλαιο")
+    service.answer_known_start(session, doc, body.accept)
+    session.commit()
+    return document_out(session, doc)
 
 
 @router.get("/documents/{document_id}", response_model=DocumentOut)

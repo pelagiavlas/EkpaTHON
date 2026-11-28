@@ -941,38 +941,6 @@ figure {
 
 /* ---- progress ---- */
 
-.weeks {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-.week {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.75rem;
-  border: 2px solid var(--border-soft);
-  border-radius: 12px;
-}
-.week-label {
-  font-weight: 800;
-}
-.hands {
-  display: flex;
-  gap: 0.25rem;
-}
-.hands svg {
-  width: 2rem;
-  height: 2rem;
-}
-.hand-on {
-  color: var(--primary);
-  fill: var(--primary-soft);
-  stroke-width: 2.5;
-}
-.hand-off {
-  color: var(--border-soft);
-}
 .chart {
   margin: 1rem 0;
 }
@@ -1218,6 +1186,38 @@ figure {
 .section-name {
   font-weight: 600;
 }
+.not-started {
+  color: var(--muted);
+}
+.concept-where {
+  grid-column: 2 / -1;
+  color: var(--muted);
+}
+.course-progress > p {
+  margin: 0.4rem 0;
+}
+.course-progress .with-icon {
+  align-items: flex-start;
+}
+.course-progress .with-icon svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.all-milestones,
+.level-changes {
+  margin: 0.5rem 0 1rem;
+}
+.all-milestones > summary,
+.level-changes > summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.said {
+  padding: 0.75rem 1rem;
+}
 .own-text {
   border: 2px dashed var(--border);
   border-radius: 12px;
@@ -1363,7 +1363,6 @@ h3 > svg {
 /* Reflow with large letters: grid columns never grow wider than the screen,
    and very long words may break instead of pushing the page sideways. */
 .cards,
-.weeks,
 .section-levels,
 .concepts,
 .radio-cards,
@@ -1453,8 +1452,7 @@ h2 {
     border-color: Highlight;
   }
   .step-on,
-  .chart .bar,
-  .hand-on {
+  .chart .bar {
     fill: CanvasText;
   }
   .step-off {

@@ -313,26 +313,26 @@ def test_milestones_are_given_once(setup):
 
 
 def test_progress_shows_levels_per_section(setup):
-    client, _, _, sections = setup
+    client, course, _, sections = setup
     set_level(client, sections["3.2"], 3)
     answer_right(client, sections["3.1"], 0, hints=2)
-    progress = client.get("/api/progress").json()
-    stats = progress["courses"][0]
+    stats = client.get(f"/api/progress/{course['id']}").json()
     levels = {s["label"]: s["level"] for s in stats["chapters"][0]["sections"]}
     assert levels["3.2 Η έννοια του διαστήματος εμπιστοσύνης"] == 3
     assert levels["3.1 Σημειακή εκτίμηση και δειγματοληπτικό σφάλμα"] == 1
-    assert stats["weeks"][1]["hints_per_question"] == 2
+    assert stats["days"][-1]["hints_per_question"] == 2
     assert stats["level_history"][0]["section"].startswith("3.2")
 
 
 def test_supporter_sees_levels_not_answers_and_can_be_revoked(setup):
-    client, _, _, sections = setup
+    client, course, _, sections = setup
     answer_right(client, sections["3.1"], 0)
     supporter = client.post("/api/supporters", json={"name": "Ελένη"}).json()
     shared = client.get(f"/api/shared/{supporter['token']}").json()
-    assert shared["courses"][0]["chapters"][0]["sections"]
+    details = client.get(f"/api/shared/{supporter['token']}/progress/{course['id']}").json()
+    assert details["chapters"][0]["sections"]
     assert shared["milestones"] == []
-    assert "χρειάστηκες" not in json.dumps(shared, ensure_ascii=False)
+    assert "χρειάστηκες" not in json.dumps([shared, details], ensure_ascii=False)
     client.delete(f"/api/supporters/{supporter['id']}")
     assert client.get(f"/api/shared/{supporter['token']}").status_code == 404
 
