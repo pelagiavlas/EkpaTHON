@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Accessibility, Check, ChevronRight, Contrast, Footprints, Type, UserRound, Volume2, type LucideIcon,
+  Accessibility, AudioLines, Check, ChevronRight, Contrast, Footprints, Type, UserRound, Volume2, type LucideIcon,
 } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { Notice } from "../components/common";
 import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
-import { useSpeech } from "../speech";
+import { RATES, TRY_PHRASE, useSpeech, voiceLabel } from "../speech";
+import { announce } from "../announce";
 import type { Settings } from "../types";
 
 const MENU: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/settings/text", label: "Γράμματα και διάστιχο", icon: Type },
   { to: "/settings/colors", label: "Χρώματα και αντίθεση", icon: Contrast },
   { to: "/settings/sound", label: "Ανάγνωση φωναχτά", icon: Volume2 },
+  { to: "/settings/voice", label: "Φωνή", icon: AudioLines },
   { to: "/settings/motion", label: "Κίνηση", icon: Footprints },
   { to: "/settings/supporter", label: "Υποστηρικτής", icon: UserRound },
   { to: "/accessibility", label: "Δήλωση προσβασιμότητας", icon: Accessibility },
@@ -113,37 +115,97 @@ export function SettingsMotion() {
   );
 }
 
+export const NO_GREEK_VOICE = "Η συσκευή σου δεν έχει ελληνική φωνή. Μπορείς να προσθέσεις μία από τις ρυθμίσεις της συσκευής.";
+
+function NoVoice() {
+  const speech = useSpeech();
+  if (!speech.supported) {
+    return <Notice tone="calm"><p>Αυτός ο browser δεν μπορεί να διαβάσει φωναχτά. Δοκίμασε Chrome, Edge ή Safari.</p></Notice>;
+  }
+  if (!speech.hasGreek) return <Notice tone="calm"><p>{NO_GREEK_VOICE}</p></Notice>;
+  return null;
+}
+
 export function SettingsSound() {
   const { settings, change, status } = useSaved();
-  const speech = useSpeech();
   return (
     <Screen title="Ανάγνωση φωναχτά" back="/settings">
-      {!speech.supported && (
-        <Notice tone="calm"><p>Αυτός ο browser δεν μπορεί να διαβάσει φωναχτά. Δοκίμασε Chrome, Edge ή Safari.</p></Notice>
-      )}
-      {speech.supported && !speech.hasGreek && (
-        <Notice tone="calm">
-          <p>Δεν βρέθηκε ελληνική φωνή σε αυτή τη συσκευή. Μπορείς να προσθέσεις ελληνική φωνή από τις ρυθμίσεις της συσκευής.</p>
-        </Notice>
-      )}
+      <NoVoice />
       <OptionGroup legend="Να εμφανίζεται το κουμπί «Άκου»;" name="read" value={settings.readAloud}
         onChange={(v) => change({ readAloud: v })} options={onOff} />
       <OptionGroup legend="Να διαβάζει μόνο του κάθε νέα οθόνη;" name="auto" value={settings.autoRead}
         onChange={(v) => change({ autoRead: v })} options={onOff} />
-      <OptionGroup legend="Ταχύτητα φωνής" name="rate" value={settings.voiceRate} onChange={(v) => change({ voiceRate: v })}
-        options={[
-          { value: 0.7, label: "Αργά" },
-          { value: 0.9, label: "Κανονικά" },
-          { value: 1.1, label: "Γρήγορα" },
-        ]} />
+      <p>Τη φωνή και την ταχύτητα τις διαλέγεις στη <Link to="/settings/voice">Φωνή</Link>.</p>
+      {status}
+    </Screen>
+  );
+}
+
+/** The speed, with «Δοκίμασε». Also in the first-use set-up. Saved on this device. */
+export function RateChoice({ legend = "Ταχύτητα", onSaved }: { legend?: string; onSaved?: () => void }) {
+  const speech = useSpeech();
+  return (
+    <>
+      <OptionGroup legend={legend} name="rate" value={speech.rate} options={RATES}
+        onChange={(v) => {
+          speech.setRate(v);
+          onSaved?.();
+        }} />
       <div className="actions">
-        <button type="button" className="btn" disabled={!speech.supported}
-          onClick={() => speech.speak("Έτσι ακούγεται η φωνή. Ρωτάς λίγους ανθρώπους. Αυτοί λέγονται δείγμα.")}>
+        <button type="button" className="btn" onClick={() => speech.speak(TRY_PHRASE)}>
           <Volume2 aria-hidden="true" />
-          Δοκίμασε τη φωνή
+          Δοκίμασε την ταχύτητα
         </button>
       </div>
-      {status}
+    </>
+  );
+}
+
+/** The voice of the app's own «Άκου» (Web Speech API). Not the voice of VoiceOver or TalkBack. */
+export function SettingsVoice() {
+  const speech = useSpeech();
+  const [saved, setSaved] = useState(false);
+  const done = () => {
+    setSaved(true);
+    announce("Αποθηκεύτηκε.");
+  };
+  return (
+    <Screen title="Φωνή" back="/settings">
+      <p>Η φωνή που διαβάζει όταν πατάς «Άκου». Η φωνή του VoiceOver ή του TalkBack αλλάζει από τις ρυθμίσεις του κινητού.</p>
+      <NoVoice />
+      {speech.hasGreek && (
+        <>
+          <fieldset className="field">
+            <legend>Φωνή</legend>
+            <div className="radio-cards">
+              {speech.voices.map((v) => {
+                const on = v.voiceURI === speech.voice?.voiceURI;
+                return (
+                  <div key={v.voiceURI} className="voice-row">
+                    <label className={`radio-card ${on ? "is-on" : ""}`}>
+                      <input type="radio" name="voice" checked={on} onChange={() => { speech.setVoice(v.voiceURI); done(); }} />
+                      <span>{voiceLabel(v)}</span>
+                      {on && <Check aria-hidden="true" className="tick" />}
+                    </label>
+                    <button type="button" className="btn" onClick={() => speech.speak(TRY_PHRASE, { voice: v })}>
+                      <Volume2 aria-hidden="true" />
+                      Δοκίμασε<span className="sr-only"> τη φωνή {voiceLabel(v)}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+          <RateChoice onSaved={done} />
+        </>
+      )}
+      <p className="saved">
+        {saved && (
+          <>
+            <Check aria-hidden="true" /> Αποθηκεύτηκε.
+          </>
+        )}
+      </p>
     </Screen>
   );
 }

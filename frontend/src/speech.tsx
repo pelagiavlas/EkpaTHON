@@ -14,11 +14,62 @@ export interface SpeechPart {
   text: string;
 }
 
-const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+const synth = (): SpeechSynthesis | null =>
+  typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
 
-export function greekVoice(): SpeechSynthesisVoice | null {
-  if (!supported) return null;
-  return window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("el")) ?? null;
+// --- Greek voices and the student's choice (kept on this device) ---------------------------
+
+export const VOICE_KEY = "studybuddy-voice";
+export const TRY_PHRASE = "Γεια σου. Έτσι θα ακούς τα κείμενα.";
+export const RATES = [
+  { value: 0.8, label: "Πιο αργά" },
+  { value: 1, label: "Κανονικά" },
+  { value: 1.2, label: "Πιο γρήγορα" },
+];
+
+export interface VoicePrefs {
+  voiceURI: string | null;
+  rate: number;
+}
+
+/** Only voices that speak Greek ("el-GR", "el_GR", "EL"…), each once. */
+export function greekVoices(all: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  const seen = new Set<string>();
+  return all.filter((v) => {
+    if (!v.lang.toLowerCase().startsWith("el") || seen.has(v.voiceURI)) return false;
+    seen.add(v.voiceURI);
+    return true;
+  });
+}
+
+/** "Microsoft Stefanos - Greek (Greece)" -> "Microsoft Stefanos". */
+export function voiceLabel(v: SpeechSynthesisVoice): string {
+  return v.name.replace(/\s*[-–]\s*(Greek|Ελληνικά)(\s*\([^)]*\))?\s*$/i, "").trim() || v.name;
+}
+
+/** The saved voice if this device has it, else the first Greek voice (no error), else none. */
+export function pickVoice(greek: SpeechSynthesisVoice[], voiceURI: string | null): SpeechSynthesisVoice | null {
+  return greek.find((v) => v.voiceURI === voiceURI) ?? greek[0] ?? null;
+}
+
+export function readVoicePrefs(): VoicePrefs {
+  try {
+    const saved = JSON.parse(localStorage.getItem(VOICE_KEY) ?? "{}");
+    return {
+      voiceURI: typeof saved.voiceURI === "string" ? saved.voiceURI : null,
+      rate: RATES.some((r) => r.value === saved.rate) ? saved.rate : 1,
+    };
+  } catch {
+    return { voiceURI: null, rate: 1 };
+  }
+}
+
+function writeVoicePrefs(prefs: VoicePrefs) {
+  try {
+    localStorage.setItem(VOICE_KEY, JSON.stringify(prefs));
+  } catch {
+    /* private mode: the choice lasts until the page closes */
+  }
 }
 
 // "[[δείγματος|δείγμα]]" -> "δείγματος"
@@ -35,11 +86,18 @@ function sentences(text: string): string[] {
 
 interface SpeechValue {
   supported: boolean;
+  /** «Άκου» is shown: the student wants it and the device has a Greek voice. */
   enabled: boolean;
   speaking: boolean;
   currentId: string | undefined;
   hasGreek: boolean;
-  speak: (parts: SpeechPart[] | string) => void;
+  voices: SpeechSynthesisVoice[];
+  voice: SpeechSynthesisVoice | null;
+  rate: number;
+  setVoice: (voiceURI: string) => void;
+  setRate: (rate: number) => void;
+  /** Read with the chosen voice and rate, or with the ones given (for «Δοκίμασε»). */
+  speak: (parts: SpeechPart[] | string, with_?: { voice?: SpeechSynthesisVoice }) => void;
   stop: () => void;
 }
 
@@ -50,20 +108,37 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [speaking, setSpeaking] = useState(false);
   const [currentId, setCurrentId] = useState<string | undefined>();
-  const [hasGreek, setHasGreek] = useState<boolean>(() => greekVoice() !== null);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => greekVoices(synth()?.getVoices() ?? []));
+  const [prefs, setPrefs] = useState<VoicePrefs>(readVoicePrefs);
   const runId = useRef(0);
+  // Chrome forgets an utterance nobody holds on to, and then its onend never comes: keep it.
+  const current = useRef<SpeechSynthesisUtterance | null>(null);
+  const voice = pickVoice(voices, prefs.voiceURI);
+  const chosen = useRef({ voice, rate: prefs.rate });
+  chosen.current = { voice, rate: prefs.rate };
 
+  // Voices load later than the page. Safari does not always send voiceschanged, so look a few more times.
   useEffect(() => {
-    if (!supported) return;
-    const check = () => setHasGreek(greekVoice() !== null);
+    const s = synth();
+    if (!s) return;
+    const check = () => setVoices(greekVoices(s.getVoices()));
     check();
-    window.speechSynthesis.addEventListener("voiceschanged", check);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", check);
+    s.addEventListener("voiceschanged", check);
+    let tries = 0;
+    const poll = setInterval(() => {
+      check();
+      if (++tries >= 10 || s.getVoices().length) clearInterval(poll);
+    }, 300);
+    return () => {
+      s.removeEventListener("voiceschanged", check);
+      clearInterval(poll);
+    };
   }, []);
 
   const stop = useCallback(() => {
     runId.current += 1;
-    if (supported) window.speechSynthesis.cancel();
+    synth()?.cancel();
+    current.current = null;
     setSpeaking(false);
     setCurrentId(undefined);
   }, []);
@@ -73,43 +148,79 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => stop(), [location.pathname, stop]);
 
   const speak = useCallback(
-    (parts: SpeechPart[] | string) => {
-      if (!supported) return;
+    (parts: SpeechPart[] | string, with_?: { voice?: SpeechSynthesisVoice }) => {
+      const s = synth();
+      if (!s) return;
+      const busy = s.speaking || s.pending || current.current !== null;
       stop();
       const run = runId.current;
+      const v = with_?.voice ?? chosen.current.voice;
+      const rate = chosen.current.rate;
       const queue = (typeof parts === "string" ? [{ text: parts }] : parts).flatMap((p) =>
         sentences(p.text).map((text) => ({ id: p.id, text })),
       );
-      if (!queue.length) return;
-      const voice = greekVoice();
+      // No Greek voice: say nothing rather than read Greek with the wrong pronunciation.
+      if (!queue.length || !v) return;
       setSpeaking(true);
-      const next = (i: number) => {
+      const say = (i: number, again = false) => {
         if (run !== runId.current) return;
         if (i >= queue.length) {
+          current.current = null;
           setSpeaking(false);
           setCurrentId(undefined);
           return;
         }
         const u = new SpeechSynthesisUtterance(queue[i].text);
-        u.lang = "el-GR";
-        if (voice) u.voice = voice;
-        u.rate = settings.voiceRate;
-        u.onend = () => next(i + 1);
-        u.onerror = () => next(i + 1);
+        u.voice = v;
+        u.lang = v.lang;
+        u.rate = rate;
+        u.onend = () => say(i + 1);
+        u.onerror = (e) => {
+          if (run !== runId.current) return;
+          // Chrome sometimes cancels a sentence by itself right after cancel(): read it again once.
+          const dropped = e.error === "interrupted" || e.error === "canceled";
+          if (dropped && !again) setTimeout(() => say(i, true), 60);
+          else say(i + 1);
+        };
+        current.current = u;
         setCurrentId(queue[i].id);
-        window.speechSynthesis.speak(u);
+        s.resume(); // Chrome can stay "paused" and then swallows new speech
+        s.speak(u);
       };
-      next(0);
+      // Right after cancel() Chrome may drop the next sentence: wait a moment, only if something was playing.
+      if (busy) setTimeout(() => say(0), 60);
+      else say(0);
     },
-    [settings.voiceRate, stop],
+    [stop],
   );
 
+  const setVoice = useCallback((voiceURI: string) => {
+    setPrefs((p) => {
+      const next = { ...p, voiceURI };
+      writeVoicePrefs(next);
+      return next;
+    });
+  }, []);
+  const setRate = useCallback((rate: number) => {
+    setPrefs((p) => {
+      const next = { ...p, rate };
+      writeVoicePrefs(next);
+      return next;
+    });
+  }, []);
+
+  const supported = synth() !== null;
   const value: SpeechValue = {
     supported,
-    enabled: supported && settings.readAloud,
+    enabled: supported && settings.readAloud && voices.length > 0,
     speaking,
     currentId,
-    hasGreek,
+    hasGreek: voices.length > 0,
+    voices,
+    voice,
+    rate: prefs.rate,
+    setVoice,
+    setRate,
     speak,
     stop,
   };

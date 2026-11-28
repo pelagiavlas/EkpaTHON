@@ -11,6 +11,7 @@ import { Notice } from "../components/common";
 import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
+import { NO_GREEK_VOICE, RateChoice } from "./Settings";
 import type { Supporter } from "../types";
 
 const STEPS = 4;
@@ -103,10 +104,14 @@ export function SetupTogether() {
         {count}
         <OptionGroup legend="Κουμπί «Άκου» σε κάθε οθόνη" name="setup-read" value={settings.readAloud}
           onChange={(v) => update({ readAloud: v })} options={onOff} />
-        {settings.readAloud && speech.supported && (
-          <OptionGroup legend="Να διαβάζει μόνο του κάθε νέα οθόνη;" name="setup-auto" value={settings.autoRead}
-            onChange={(v) => update({ autoRead: v })} options={onOff} />
+        {settings.readAloud && speech.hasGreek && (
+          <>
+            <RateChoice legend="Πόσο γρήγορα να μιλά;" />
+            <OptionGroup legend="Να διαβάζει μόνο του κάθε νέα οθόνη;" name="setup-auto" value={settings.autoRead}
+              onChange={(v) => update({ autoRead: v })} options={onOff} />
+          </>
         )}
+        {settings.readAloud && speech.supported && !speech.hasGreek && <Notice tone="calm"><p>{NO_GREEK_VOICE}</p></Notice>}
         {nextButton}
       </Screen>
     );

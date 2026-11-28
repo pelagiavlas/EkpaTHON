@@ -11,7 +11,7 @@ import { ChangeLevel, StudyScreen } from "./screens/Study";
 import { QuestionsScreen } from "./screens/Questions";
 import { ExamScreen } from "./screens/Exam";
 import { CourseProgressScreen, ProgressScreen, SharedCourseProgress, SharedProgress } from "./screens/Progress";
-import { SettingsColors, SettingsHome, SettingsMotion, SettingsSound, SettingsText } from "./screens/Settings";
+import { SettingsColors, SettingsHome, SettingsMotion, SettingsSound, SettingsText, SettingsVoice } from "./screens/Settings";
 import { SupporterScreen } from "./screens/Supporter";
 import { AccessibilityStatement } from "./screens/Statement";
 import { NotFound } from "./screens/NotFound";
@@ -58,6 +58,7 @@ export function App() {
         <Route path="/settings/text" element={<SettingsText />} />
         <Route path="/settings/colors" element={<SettingsColors />} />
         <Route path="/settings/sound" element={<SettingsSound />} />
+        <Route path="/settings/voice" element={<SettingsVoice />} />
         <Route path="/settings/motion" element={<SettingsMotion />} />
         <Route path="/settings/supporter" element={<SupporterScreen />} />
         <Route path="/shared/:token" element={<SharedProgress />} />

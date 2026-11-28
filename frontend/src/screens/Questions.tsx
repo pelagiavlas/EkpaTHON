@@ -128,7 +128,7 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
             <ChevronRight aria-hidden="true" />
             Συνέχεια στις ερωτήσεις
           </button>
-          {strategy.choice === "listen" && study.data && (
+          {strategy.choice === "listen" && study.data && speech.hasGreek && (
             <button type="button" className="btn" onClick={() => speech.speak(study.data!.original.map((text) => ({ text })))}>
               <Volume2 aria-hidden="true" />
               Άκου το κείμενο
@@ -426,13 +426,13 @@ function OneQuestion(props: {
             {h.action === "replay_example" && h.example && (
               <div className="hint-example">
                 <EasyBlocks blocks={[h.example]} glossary={[]} idPrefix={`ex${i}`} />
-                <button type="button" className="btn" onClick={() => {
+                {speech.hasGreek && <button type="button" className="btn" onClick={() => {
                   speech.speak(blockSpeech([h.example!], [], `ex${i}`));
                   if (attemptId) api.post(`/attempts/${attemptId}/flags`, { listened: true }).catch(() => undefined);
                 }}>
                   <Volume2 aria-hidden="true" />
                   Άκου το παράδειγμα
-                </button>
+                </button>}
               </div>
             )}
           </div>
@@ -659,8 +659,9 @@ function OwnQuestion({ sectionId, back }: { sectionId: string; back: () => void 
 }
 
 function StrategyQuestion({ courseId, back, onDone }: { courseId: number; back: string; onDone: () => void }) {
+  const { hasGreek } = useSpeech();
   const choices = [
-    { key: "listen", label: "Να ακούσω το κείμενο", icon: Volume2 },
+    ...(hasGreek ? [{ key: "listen", label: "Να ακούσω το κείμενο", icon: Volume2 }] : []),
     { key: "image", label: "Να δω την εικόνα", icon: ImageIcon },
     { key: "example", label: "Το παράδειγμα", icon: Lightbulb },
   ];

@@ -117,6 +117,22 @@ async function check(page, name, theme, device) {
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${device}-${theme}-${name}.png`), fullPage: true });
 }
 
+// The Greek voices depend on the computer that runs the check. So the check decides: two fake
+// Greek voices (that never speak), or none at all; the device's own Greek voices are hidden.
+async function voices(context, greek) {
+  await context.addInitScript((withGreek) => {
+    const fake = withGreek ? [
+      { name: "Melina", lang: "el-GR", voiceURI: "test-melina", default: false, localService: true },
+      { name: "Microsoft Stefanos - Greek (Greece)", lang: "el-GR", voiceURI: "test-stefanos", default: false, localService: true },
+    ] : [];
+    const real = speechSynthesis.getVoices.bind(speechSynthesis);
+    speechSynthesis.getVoices = () => [...real().filter((v) => !v.lang.toLowerCase().startsWith("el")), ...fake];
+    speechSynthesis.speak = () => undefined;
+  }, greek);
+  return context;
+}
+const greekVoice = (context) => voices(context, true);
+
 async function api(path, method = "GET", body) {
   const r = await fetch(`${BASE}/api${path}`, {
     method,
@@ -136,7 +152,7 @@ async function run(theme, device) {
 
   const browser = await chromium.launch();
   const viewport = device === "phone" ? { width: 390, height: 844 } : { width: 1280, height: 900 };
-  const context = await browser.newContext({ viewport, locale: "el-GR" });
+  const context = await greekVoice(await browser.newContext({ viewport, locale: "el-GR" }));
   const page = await context.newPage();
   // Every settings save from the page, to explain a "settings changed" problem if one appears.
   const saves = [];
@@ -170,6 +186,9 @@ async function run(theme, device) {
   for (const [name, title] of [["setup-font", "Ποιο μέγεθος γραμμάτων"], ["setup-colours", "Ποια χρώματα"], ["setup-read", "Σε βοηθά να ακούς"]]) {
     await page.getByRole("heading", { level: 1, name: new RegExp(title) }).waitFor();
     await check(page, name, theme, device);
+    if (name === "setup-read" && !(await page.getByRole("group", { name: "Πόσο γρήγορα να μιλά;" }).count())) {
+      problems.push(`[${device}/${theme}] setup-read: λείπει η επιλογή ταχύτητας`);
+    }
     await page.getByRole("button", { name: "Συνέχεια" }).click();
   }
   await page.getByRole("heading", { level: 1, name: /να βλέπει την πρόοδό σου/ }).waitFor();
@@ -446,6 +465,27 @@ async function run(theme, device) {
   await go("/settings", "settings");
   await go("/settings/text", "settings-text");
   await go("/settings/sound", "settings-sound");
+  // Φωνή: only Greek voices, names without «- Greek (Greece)», a «Δοκίμασε» per voice; saved on the device.
+  await go("/settings/voice", "settings-voice");
+  const voiceNames = await page.getByRole("group", { name: "Φωνή" }).locator("label").allInnerTexts();
+  if (JSON.stringify(voiceNames.map((n) => n.trim())) !== JSON.stringify(["Melina", "Microsoft Stefanos"])) {
+    problems.push(`[${device}/${theme}] settings-voice: φωνές ${JSON.stringify(voiceNames)}`);
+  }
+  await page.getByRole("radio", { name: "Microsoft Stefanos" }).check();
+  await page.getByText("Αποθηκεύτηκε.").waitFor();
+  await focusLost("settings-voice «Microsoft Stefanos»");
+  await page.getByRole("radio", { name: "Πιο αργά" }).check();
+  await check(page, "settings-voice-chosen", theme, device);
+  const kept = await page.evaluate(() => localStorage.getItem("studybuddy-voice"));
+  if (!kept?.includes("test-stefanos") || !kept.includes("0.8")) problems.push(`[${device}/${theme}] settings-voice: η επιλογή δεν κρατήθηκε (${kept})`);
+  await page.evaluate(() => localStorage.removeItem("studybuddy-voice"));
+  // Without a Greek voice: the message, and no «Άκου» that would read with the wrong pronunciation.
+  const silent = await (await voices(await browser.newContext({ viewport, locale: "el-GR" }), false)).newPage();
+  await silent.goto(`${BASE}/settings/voice`);
+  await silent.getByText("Η συσκευή σου δεν έχει ελληνική φωνή.", { exact: false }).waitFor();
+  if (await silent.getByRole("button", { name: "Άκου" }).count()) problems.push(`[${device}/${theme}] χωρίς ελληνική φωνή φαίνεται το «Άκου»`);
+  await check(silent, "settings-voice-none", theme, device);
+  await silent.close();
   // Two supporters: each row's buttons must say whose access they change.
   const helpers = [await api("/supporters", "POST", { name: "Μαρία" }), await api("/supporters", "POST", { name: "Νίκος" })];
   await go("/settings/supporter", "supporter");
@@ -508,7 +548,7 @@ async function layout() {
   const browser = await chromium.launch();
 
   // Reflow at 400% (1.4.10) and focus never hidden under the bars (2.4.11).
-  const zoom = await (await browser.newContext({ viewport: ZOOM_400, locale: "el-GR" })).newPage();
+  const zoom = await (await greekVoice(await browser.newContext({ viewport: ZOOM_400, locale: "el-GR" }))).newPage();
   for (const [path, name] of paths) {
     await zoom.goto(`${BASE}${path}`);
     await settle(zoom, `zoom ${name}`);
@@ -543,7 +583,7 @@ async function layout() {
   }
 
   // Text spacing (1.4.12).
-  const spaced = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR" })).newPage();
+  const spaced = await (await greekVoice(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR" }))).newPage();
   for (const [path, name] of paths) {
     await spaced.goto(`${BASE}${path}`);
     await settle(spaced, `spacing ${name}`);
@@ -562,7 +602,7 @@ async function layout() {
   }
 
   // Forced colors (Windows High Contrast): states must not depend on colour (1.4.1, 1.4.11).
-  const forced = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR", forcedColors: "active" })).newPage();
+  const forced = await (await greekVoice(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR", forcedColors: "active" }))).newPage();
   const study = paths.find(([, n]) => n === "study")[0];
   await forced.goto(`${BASE}${study}`);
   await forced.getByRole("button", { name: "Εύκολο κείμενο" }).waitFor();
@@ -597,7 +637,7 @@ async function layout() {
 
   // The chart on a narrow screen: text that grows with the settings (1.4.4),
   // a pop-up that stays inside and closes with Escape (1.4.13, 1.4.10).
-  const narrow = await (await browser.newContext({ viewport: { width: 320, height: 640 }, locale: "el-GR" })).newPage();
+  const narrow = await (await greekVoice(await browser.newContext({ viewport: { width: 320, height: 640 }, locale: "el-GR" }))).newPage();
   await narrow.goto(`${BASE}/progress/${charted}`);
   const chart = narrow.locator(".chart").first();
   await chart.waitFor();

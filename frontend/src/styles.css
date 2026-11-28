@@ -661,6 +661,18 @@ input[aria-invalid="true"] {
   display: grid;
   gap: 0.6rem;
 }
+/* A voice: the radio, and next to it (never inside the label) its «Δοκίμασε». */
+.voice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+@media (max-width: 30rem) {
+  .voice-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .radio-card {
   display: flex;
   align-items: center;
