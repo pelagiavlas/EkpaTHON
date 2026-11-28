@@ -28,11 +28,18 @@ def test_default_provider_is_mock(monkeypatch):
     assert isinstance(get_provider(), MockProvider)
 
 
-def test_llm_provider_is_an_empty_placeholder(monkeypatch):
+def test_llm_provider_without_credentials_gives_a_calm_error(monkeypatch):
+    """No key: a clear message for the student, not a crash. No real client is made (no network)."""
+    from app.content.llm import STUDENT_MESSAGE, LLMError
+
+    def no_credentials():
+        raise TypeError("Could not resolve authentication method")
+
     monkeypatch.setenv("CONTENT_PROVIDER", "llm")
+    monkeypatch.setattr("anthropic.Anthropic", no_credentials)
     provider = get_provider()
     assert isinstance(provider, LLMProvider)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(LLMError, match=STUDENT_MESSAGE):
         provider.simplify(SectionInput("1", "x", ["y"]))
 
 

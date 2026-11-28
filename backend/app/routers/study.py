@@ -43,9 +43,12 @@ TERM = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
 
 
 def _provider_call(fn, *args):
+    """A provider that cannot make content (LLM down, invalid replies) is a calm 503, never a 500."""
+    from app.content.llm import LLMError
+
     try:
         return fn(*args)
-    except NotImplementedError as err:
+    except (NotImplementedError, LLMError) as err:
         raise HTTPException(503, str(err))
 
 

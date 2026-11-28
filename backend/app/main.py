@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -35,6 +36,13 @@ for module in (courses, study, progress, today, feedback):
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/about")
+def about():
+    """Which content provider runs, so the accessibility statement can say what leaves the device."""
+    provider = os.getenv("CONTENT_PROVIDER", "mock").strip().lower()
+    return {"content_provider": "llm" if provider == "llm" else "mock"}
 
 
 @app.get("/{path:path}", include_in_schema=False)
