@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Book, Brain, Calculator, ChartColumn, CircleCheck, CircleDashed, CircleDot, Code, FlaskConical, Globe, Info, Scale,
   type LucideIcon,
 } from "lucide-react";
 import type { Concept } from "../types";
+import { announce, useAnnounce } from "../announce";
 
 export const COURSE_ICONS: Record<string, { icon: LucideIcon; label: string }> = {
   chart: { icon: ChartColumn, label: "Γράφημα" },
@@ -78,8 +79,20 @@ export function Notice({ tone = "info", icon: Icon = Info, children, live = fals
   children: ReactNode;
   live?: boolean;
 }) {
+  // Errors are alerts. Other live notices speak through the app's one live region (announce.tsx),
+  // because a role="status" that appears together with its text is often not read.
+  const box = useRef<HTMLDivElement>(null);
+  const said = useRef<string | null>(null);
+  useEffect(() => {
+    if (!live || tone === "error") return;
+    const text = box.current?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    if (text && text !== said.current) {
+      said.current = text;
+      announce(text);
+    }
+  });
   return (
-    <div className={`notice notice-${tone}`} role={live ? (tone === "error" ? "alert" : "status") : undefined}>
+    <div ref={box} className={`notice notice-${tone}`} role={live && tone === "error" ? "alert" : undefined}>
       <Icon aria-hidden="true" className="notice-icon" />
       <div>{children}</div>
     </div>
@@ -87,8 +100,9 @@ export function Notice({ tone = "info", icon: Icon = Info, children, live = fals
 }
 
 export function Loading({ text = "Φορτώνει..." }: { text?: string }) {
+  useAnnounce(text);
   return (
-    <p className="loading" role="status">
+    <p className="loading">
       {text}
     </p>
   );

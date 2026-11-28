@@ -21,7 +21,7 @@ class Settings(BaseModel):
     highContrast: bool = False
     reducedMotion: bool = False
     readAloud: bool = True
-    autoRead: bool = True
+    autoRead: bool = False  # never talks over a screen reader unless asked (WCAG 1.4.2)
     voiceRate: float = Field(0.9, ge=0.5, le=1.5)
     onboarded: bool = False  # the one-time "you can change this in Settings" tip was closed
 

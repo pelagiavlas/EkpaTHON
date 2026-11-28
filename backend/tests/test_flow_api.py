@@ -56,6 +56,13 @@ def test_first_use_has_no_question_before_studying(client):
     assert settings["onboarded"] is False and settings["readAloud"] is True  # defaults, nothing asked
 
 
+def test_screens_are_not_read_aloud_by_themselves_by_default(client):
+    """The «Άκου» button is there, but the app never starts talking on its own unless the
+    student asks for it: its voice would talk over a screen reader (WCAG 1.4.2)."""
+    settings = client.get("/api/settings").json()
+    assert settings["readAloud"] is True and settings["autoRead"] is False
+
+
 def test_known_concepts_are_offered_never_applied(client, engine):
     """A new chapter whose concepts are already known: a proposal with an explanation, no change."""
     course = client.post("/api/courses", json={"name": "Στατιστική", "icon": "chart"}).json()

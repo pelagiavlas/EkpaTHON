@@ -4,6 +4,7 @@ import { Check, FileText, Upload } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { Notice } from "../components/common";
+import { useAnnounce } from "../announce";
 import type { Chapter } from "../types";
 
 export function UploadScreen() {
@@ -13,9 +14,12 @@ export function UploadScreen() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const READING = "Το PDF διαβάζεται και χωρίζεται σε μικρές ενότητες...";
+  useAnnounce(busy ? READING : file ? `Διάλεξες: ${file.name}` : null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!file) {
       setError("Πρώτα διάλεξε ένα αρχείο PDF.");
       return;
@@ -61,7 +65,7 @@ export function UploadScreen() {
             {file ? "Διάλεξε άλλο PDF" : "Διάλεξε PDF"}
           </label>
           {file && (
-            <p className="chosen-file" role="status">
+            <p className="chosen-file">
               <Check aria-hidden="true" /> Διάλεξες: <strong>{file.name}</strong>
             </p>
           )}
@@ -72,12 +76,10 @@ export function UploadScreen() {
           </div>
         )}
         {busy && (
-          <p className="loading" role="status">
-            Το PDF διαβάζεται και χωρίζεται σε μικρές ενότητες...
-          </p>
+          <p className="loading">{READING}</p>
         )}
         <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" aria-disabled={busy}>
             <Upload aria-hidden="true" />
             Ανέβασε
           </button>

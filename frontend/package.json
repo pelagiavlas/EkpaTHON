@@ -9,7 +9,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "pictos": "node scripts/make-pictos.mjs",
-    "a11y": "node scripts/a11y-check.mjs"
+    "a11y": "node scripts/a11y-check.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
@@ -19,12 +20,17 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.1",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
+    "jsdom": "^25.0.1",
     "playwright": "1.49.1",
     "typescript": "5.6.3",
     "vite": "5.4.11",
-    "vite-plugin-pwa": "0.21.1"
+    "vite-plugin-pwa": "0.21.1",
+    "vitest": "^2.1.8"
   }
 }

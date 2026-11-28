@@ -5,19 +5,28 @@ import { useClock } from "../demo";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { COURSE_ICONS, CourseIcon, Loading, Notice } from "../components/common";
+import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
+import { useSpeech } from "../speech";
 import type { Course } from "../types";
 import { useLoad } from "../useLoad";
 
-/** One quiet tip on first use instead of a questionnaire. Closes with one tap. */
+/** One quiet tip on first use instead of a questionnaire. Closes with one tap.
+ *  The one thing it asks: should the app read each new screen by itself? Off until the
+ *  student says yes, so its voice never talks over a screen reader. */
 function FirstTip() {
   const { settings, loaded, update } = useSettings();
+  const speech = useSpeech();
   if (!loaded || settings.onboarded) return null;
   return (
     <Notice icon={SettingsIcon}>
       <p>
         Μπορείς να αλλάξεις γράμματα, χρώματα και ήχο όποτε θέλεις, στις <Link to="/settings">Ρυθμίσεις</Link>.
       </p>
+      {speech.enabled && (
+        <OptionGroup legend="Να διαβάζει μόνο του κάθε νέα οθόνη;" name="first-auto-read" value={settings.autoRead}
+          onChange={(v) => update({ autoRead: v })} options={onOff} />
+      )}
       <button type="button" className="btn" onClick={() => update({ onboarded: true })}>
         <Check aria-hidden="true" />
         Εντάξει
@@ -83,6 +92,7 @@ export function NewCourse() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!name.trim()) {
       setError("Γράψε το όνομα του μαθήματος.");
       return;
@@ -129,7 +139,7 @@ export function NewCourse() {
           </div>
         </fieldset>
         <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary" aria-disabled={saving}>
             <Save aria-hidden="true" />
             {saving ? "Αποθηκεύεται..." : "Αποθήκευση"}
           </button>

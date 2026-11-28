@@ -35,6 +35,17 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
   const [index, setIndex] = useState(0);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [showSection, setShowSection] = useState(false);
+  // The button that opened or closed the section disappears, so focus moves on by itself:
+  // to the section's heading when it opens, back to «Άνοιξε την ενότητα» when it closes (WCAG 2.4.3).
+  const sectionWasShown = useRef(false);
+  useEffect(() => {
+    if (showSection) document.getElementById("inline-section-title")?.focus();
+    else if (sectionWasShown.current) {
+      const openers = document.querySelectorAll<HTMLElement>("[data-opens-section]");
+      openers[openers.length - 1]?.focus();
+    }
+    sectionWasShown.current = showSection;
+  }, [showSection]);
 
   const data = set.data && limit ? { ...set.data, questions: set.data.questions.slice(0, limit) } : set.data;
   useEffect(() => {
@@ -67,8 +78,8 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
   const level = data?.level ?? 1;
   // The Easy-to-Read section is offered inline only at levels 1-2 (or after falling back).
   const easySection = study.data && (
-    <section className="panel inline-section" aria-label="Η ενότητα">
-      <h2>{study.data.title}</h2>
+    <section className="panel inline-section" aria-labelledby="inline-section-title">
+      <h2 id="inline-section-title" tabIndex={-1}>{study.data.title}</h2>
       <EasyBlocks blocks={visibleBlocks(study.data.easy.blocks, Math.min(level, 2))} glossary={study.data.easy.glossary}
         idPrefix="s" termMode={level <= 1 ? "inline" : "tap"} />
       <button type="button" className="btn" onClick={() => setShowSection(false)}>
@@ -256,9 +267,10 @@ function OneQuestion(props: {
   // The key point is on screen: only «Ναι, είναι κοντά» / «Όχι ακόμα» can finish the question.
   const selfChecking = result?.outcome === "self_check";
   const searching = level >= 3 && !fellBack;
+  const noHintsLeft = !searching && explainHints.length >= 4;
 
   const ask = async () => {
-    if (!attemptId) return;
+    if (!attemptId || noHintsLeft) return;
     try {
       const hint = await api.post<Hint>(`/attempts/${attemptId}/hint`);
       setHints((h) => [...h, hint]);
@@ -313,9 +325,14 @@ function OneQuestion(props: {
 
   const finishWith = async (path: string, body?: unknown) => {
     if (!attemptId) return;
-    const r = await api.post<AnswerResult>(`/attempts/${attemptId}/${path}`, body);
-    setResult(r);
-    addMilestones(r.new_milestones);
+    try {
+      const r = await api.post<AnswerResult>(`/attempts/${attemptId}/${path}`, body);
+      setResult(r);
+      addMilestones(r.new_milestones);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
   };
 
   const listen = [
@@ -362,7 +379,8 @@ function OneQuestion(props: {
       {question.mode === "open" && !finished && result?.outcome !== "self_check" && (
         <form onSubmit={submitText} noValidate className="field">
           <label htmlFor="answer">Γράψε την απάντησή σου με δικά σου λόγια</label>
-          <textarea id="answer" ref={answerBox} rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id="answer" ref={answerBox} rows={3} value={text} onChange={(e) => setText(e.target.value)}
+            aria-invalid={!!error} aria-describedby={error ? "answer-error" : undefined} />
           <button type="submit" className="btn btn-primary">
             <Send aria-hidden="true" />
             Στείλε την απάντηση
@@ -370,7 +388,7 @@ function OneQuestion(props: {
         </form>
       )}
 
-      {error && <Notice tone="error" live>{error}</Notice>}
+      {error && <div id="answer-error"><Notice tone="error" live>{error}</Notice></div>}
 
       {result && (
         <div ref={feedback} tabIndex={-1} className="feedback">
@@ -396,7 +414,7 @@ function OneQuestion(props: {
             </p>
             <p>{h.text}</p>
             {h.action === "open_section" && !showSection && (
-              <button type="button" className="btn" onClick={openSection}>
+              <button type="button" className="btn" onClick={openSection} data-opens-section>
                 <BookOpen aria-hidden="true" />
                 Άνοιξε την ενότητα
               </button>
@@ -450,7 +468,7 @@ function OneQuestion(props: {
           </button>
         ) : selfChecking ? null : (
           <>
-            <button type="button" className="btn btn-help" onClick={ask} aria-disabled={!attemptId} aria-describedby="help-note">
+            <button type="button" className="btn btn-help" onClick={ask} aria-disabled={!attemptId || noHintsLeft} aria-describedby="help-note">
               <HandHelping aria-hidden="true" />
               Βοήθεια
             </button>
@@ -526,7 +544,12 @@ function KeyPoints({ sectionId, back, onDone }: { sectionId: string; back: () =>
 
   const check = async (close: boolean) => {
     if (!points) return;
-    setResult(await api.post<AnswerResult>(`/attempts/${points.attempt_id}/self-check`, { close }));
+    try {
+      setResult(await api.post<AnswerResult>(`/attempts/${points.attempt_id}/self-check`, { close }));
+      setError(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
   };
 
   return (
@@ -536,7 +559,7 @@ function KeyPoints({ sectionId, back, onDone }: { sectionId: string; back: () =>
           <div className="field">
             <label htmlFor="keypoints">Γράψε με δικά σου λόγια τα βασικά σημεία της ενότητας</label>
             <textarea id="keypoints" rows={6} value={text} onChange={(e) => setText(e.target.value)}
-              aria-describedby={error ? "keypoints-error" : undefined} />
+              aria-invalid={!!error} aria-describedby={error ? "keypoints-error" : undefined} />
             {error && <p id="keypoints-error" className="field-error" role="alert">{error}</p>}
           </div>
           <div className="actions">
@@ -552,6 +575,7 @@ function KeyPoints({ sectionId, back, onDone }: { sectionId: string; back: () =>
           {!result ? (
             <>
               <p className="lead">Τα είχες;</p>
+              {error && <Notice tone="error" live>{error}</Notice>}
               <div className="actions actions-row">
                 <button type="button" className="btn btn-primary" onClick={() => check(true)}>Ναι, τα είχα</button>
                 <button type="button" className="btn" onClick={() => check(false)}>Μου έλειπε κάτι</button>
@@ -587,7 +611,12 @@ function OwnQuestion({ sectionId, back }: { sectionId: string; back: () => void 
       setError("Γράψε την ερώτησή σου.");
       return;
     }
-    await api.post(`/sections/${sectionId}/my-questions`, { text });
+    try {
+      await api.post(`/sections/${sectionId}/my-questions`, { text });
+    } catch (err) {
+      setError(errorText(err));
+      return;
+    }
     setText("");
     setError(null);
     setMessage("Η ερώτησή σου αποθηκεύτηκε.");
@@ -601,7 +630,7 @@ function OwnQuestion({ sectionId, back }: { sectionId: string; back: () => void 
         <div className="field">
           <label htmlFor="own-question">Η ερώτησή σου</label>
           <textarea id="own-question" rows={3} value={text} onChange={(e) => setText(e.target.value)}
-            aria-describedby={error ? "own-error" : undefined} />
+            aria-invalid={!!error} aria-describedby={error ? "own-error" : undefined} />
           {error && <p id="own-error" className="field-error" role="alert">{error}</p>}
         </div>
         <div className="actions">
@@ -625,8 +654,14 @@ function StrategyQuestion({ courseId, back, onDone }: { courseId: number; back: 
     { key: "image", label: "Να δω την εικόνα", icon: ImageIcon },
     { key: "example", label: "Το παράδειγμα", icon: Lightbulb },
   ];
+  const [error, setError] = useState<string | null>(null);
   const pick = async (choice: string) => {
-    await api.post(`/courses/${courseId}/strategy`, { choice }).catch(() => undefined);
+    try {
+      await api.post(`/courses/${courseId}/strategy`, { choice });
+    } catch (err) {
+      setError(errorText(err)); // «Τίποτα από αυτά» still moves on
+      return;
+    }
     onDone();
   };
   return (
@@ -641,6 +676,7 @@ function StrategyQuestion({ courseId, back, onDone }: { courseId: number; back: 
           </button>
         ))}
       </div>
+      {error && <Notice tone="error" live>{error}</Notice>}
       <div className="actions">
         <button type="button" className="btn" onClick={onDone}>
           Τίποτα από αυτά

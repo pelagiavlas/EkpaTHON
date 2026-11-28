@@ -7,6 +7,9 @@ import { Loading, Notice } from "../components/common";
 import { MilestoneNotes } from "../components/Support";
 import type { AnswerResult, Milestone, Questions } from "../types";
 import { useLoad } from "../useLoad";
+import { useAnnounce } from "../announce";
+
+const TIME_UP = "Ο χρόνος τελείωσε. Μπορείς να συνεχίσεις όσο θέλεις.";
 
 /** "Εξάσκηση σαν στις εξετάσεις" (level 4): no help, no timer unless the student turns one on.
  *  The timer can be paused or stopped and never ends the practice (WCAG 2.2.1). */
@@ -138,9 +141,14 @@ function ExamQuestion({ questionId, prompt, last, onNext, onMilestones }: {
   };
 
   const selfCheck = async (close: boolean) => {
-    const r = await api.post<AnswerResult>(`/attempts/${attemptId}/self-check`, { close });
-    setResult(r);
-    onMilestones(r.new_milestones);
+    try {
+      const r = await api.post<AnswerResult>(`/attempts/${attemptId}/self-check`, { close });
+      setResult(r);
+      onMilestones(r.new_milestones);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
   };
 
   return (
@@ -191,6 +199,7 @@ function ExamTimer({ minutes }: { minutes: number }) {
     const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, [running, left]);
+  useAnnounce(visible && left === 0 ? TIME_UP : null);
 
   if (!visible) return null;
   const mm = Math.floor(left / 60);
@@ -202,9 +211,7 @@ function ExamTimer({ minutes }: { minutes: number }) {
         {/* role="timer" is not announced every second; the end is announced once below. */}
         <span role="timer" aria-label={`Χρόνος που μένει: ${mm} λεπτά`}>{mm}:{ss}</span>
       </p>
-      {left === 0 && (
-        <p role="status">Ο χρόνος τελείωσε. Μπορείς να συνεχίσεις όσο θέλεις.</p>
-      )}
+      {left === 0 && <p>{TIME_UP}</p>}
       <div className="actions actions-row">
         {left > 0 && (
           <button type="button" className="btn" onClick={() => setRunning(!running)}>

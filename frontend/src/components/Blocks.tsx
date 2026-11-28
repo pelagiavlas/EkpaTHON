@@ -127,7 +127,7 @@ export function EasyBlocks({ blocks, glossary, idPrefix = "b", offset = 0, termM
           case "formula":
             return (
               <div key={id} id={id} className={r("block formula")}>
-                <p className="formula-text" lang="en">
+                <p className="formula-text">
                   {b.formula}
                 </p>
                 {b.symbols.length > 0 && (
@@ -136,7 +136,7 @@ export function EasyBlocks({ blocks, glossary, idPrefix = "b", offset = 0, termM
                     <dl className="symbols">
                       {b.symbols.map((s) => (
                         <div key={s.symbol}>
-                          <dt lang="en">{s.symbol}</dt>
+                          <dt>{s.symbol}</dt>
                           <dd>{s.meaning}</dd>
                         </div>
                       ))}

@@ -33,6 +33,8 @@ class Block(BaseModel):
             raise ValueError("formula block needs `formula`")
         if self.type == "image" and not (self.image and self.alt):
             raise ValueError("image block needs `image` and `alt`")
+        if self.image and not self.alt:
+            raise ValueError("a block with `image` needs `alt` (WCAG 1.1.1)")
         if self.type in ("text", "example", "key") and not self.text:
             raise ValueError(f"{self.type} block needs `text`")
         return self
@@ -76,6 +78,12 @@ class QuestionContent(BaseModel):
     source_sentence: str | None = None  # the sentence of the original that answers the question
     source_hint: str | None = None  # "τι γίνεται όταν μεγαλώνει το n" in "Βρες την πρόταση που λέει ..."
     meta: dict = {}
+
+    @model_validator(mode="after")
+    def image_needs_alt(self):
+        if self.image and not self.image_alt:
+            raise ValueError("a question with `image` needs `image_alt` (WCAG 1.1.1)")
+        return self
 
     @field_validator("hints")
     @classmethod

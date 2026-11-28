@@ -139,3 +139,18 @@ def test_demo_pdf_in_repo_matches_script():
     pdf = Path(__file__).resolve().parent.parent / "demo" / "kefalaio-3-diastima-empistosynis.pdf"
     titles = [s.title for s in pdf_to_sections(pdf.read_bytes())]
     assert titles == [s.title for s in pdf_to_sections(build_pdf(CHAPTER))]
+
+
+def test_a_picture_always_has_a_description():
+    """WCAG 1.1.1: a picture without alt text would silently become decorative."""
+    from pydantic import ValidationError
+
+    from app.content.schema import Block, QuestionContent
+
+    question = {"key": "q", "prompt": "Τι γίνεται;", "options": [{"text": "α"}, {"text": "β"}],
+                "key_point": "Αυτό.", "image": "interval"}
+    with pytest.raises(ValidationError):
+        QuestionContent(**question)
+    assert QuestionContent(**question, image_alt="Ένα διάστημα").image_alt == "Ένα διάστημα"
+    with pytest.raises(ValidationError):
+        Block(type="example", text="Ο καφές.", image="coffee-samples")

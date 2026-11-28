@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Accessibility, Check, ChevronRight, Contrast, Footprints, Type, UserRound, Volume2, type LucideIcon,
 } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { Notice } from "../components/common";
+import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
 import type { Settings } from "../types";
@@ -39,33 +40,6 @@ export function SettingsHome() {
   );
 }
 
-/** A group of options where one is chosen (native radios: keyboard and screen readers work as expected). */
-function OptionGroup<T extends string | number | boolean>({ legend, name, value, options, onChange }: {
-  legend: string;
-  name: string;
-  value: T;
-  options: { value: T; label: string; preview?: ReactNode }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <fieldset className="field">
-      <legend>{legend}</legend>
-      <div className="radio-cards">
-        {options.map((o) => (
-          <label key={String(o.value)} className={`radio-card ${o.value === value ? "is-on" : ""}`}>
-            <input type="radio" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
-            <span>
-              {o.label}
-              {o.preview}
-            </span>
-            {o.value === value && <Check aria-hidden="true" className="tick" />}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 function useSaved() {
   const { settings, update } = useSettings();
   const [saved, setSaved] = useState(false);
@@ -85,11 +59,6 @@ function useSaved() {
   );
   return { settings, change, status };
 }
-
-const onOff = [
-  { value: true, label: "Ναι" },
-  { value: false, label: "Όχι" },
-];
 
 export function SettingsText() {
   const { settings, change, status } = useSaved();

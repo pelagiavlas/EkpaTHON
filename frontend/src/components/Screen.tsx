@@ -49,7 +49,6 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
             <button
               type="button"
               className="btn btn-quiet"
-              aria-pressed={speech.speaking}
               onClick={() => (speech.speaking ? speech.stop() : speech.speak(parts))}
             >
               {speech.speaking ? <Square aria-hidden="true" /> : <Volume2 aria-hidden="true" />}

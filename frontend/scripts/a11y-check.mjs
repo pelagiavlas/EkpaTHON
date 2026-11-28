@@ -40,6 +40,19 @@ async function check(page, name, theme, device) {
   // Knowledge is shown in words only: no numbers or percentages next to concepts.
   const concepts = await page.locator(".concepts").allInnerTexts();
   if (concepts.some((c) => /\d/.test(c))) problems.push(`[${device}/${theme}] ${name}: αριθμός σε λίστα εννοιών`);
+  // Names and language for screen readers (WCAG 3.1.2, 4.1.2, 2.4.6).
+  const names = await page.evaluate(() => {
+    const name = (el) => (el.getAttribute("aria-label") ?? el.textContent ?? "").replace(/\s+/g, " ").trim();
+    const buttons = [...document.querySelectorAll("main button")].filter((b) => b.offsetParent !== null).map(name);
+    return {
+      foreign: [...document.querySelectorAll("body [lang]")].map((el) => el.getAttribute("lang")).filter((l) => !l.startsWith("el")),
+      listenPressed: document.querySelectorAll(".topbar button[aria-pressed]").length,
+      duplicates: [...new Set(buttons.filter((b, i) => buttons.indexOf(b) !== i))],
+    };
+  });
+  if (names.foreign.length) problems.push(`[${device}/${theme}] ${name}: κείμενο σημειωμένο σε άλλη γλώσσα (${names.foreign.join(", ")})`);
+  if (names.listenPressed) problems.push(`[${device}/${theme}] ${name}: το «Άκου» έχει aria-pressed ενώ αλλάζει και όνομα`);
+  if (names.duplicates.length) problems.push(`[${device}/${theme}] ${name}: κουμπιά με το ίδιο όνομα: ${names.duplicates.join(" | ")}`);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${device}-${theme}-${name}.png`), fullPage: true });
 }
 
@@ -67,6 +80,11 @@ async function run(theme, device) {
     await page.goto(`${BASE}${path}`);
     await check(page, name, theme, device);
   };
+
+  // First use: the one-time tip with its only question (read each screen by itself?).
+  await api("/settings", "PUT", { ...chosen, onboarded: false });
+  await go("/courses", "courses-first-tip");
+  await api("/settings", "PUT", chosen);
 
   // "Σήμερα" with the demo clock: before the 11:00 class, then after it.
   await go("/?demo=1", "today-before");
@@ -155,6 +173,21 @@ async function run(theme, device) {
   await page.getByText("Σωστά. Το βρήκες.").waitFor();
   await check(page, "question-level3-answered", theme, device);
 
+  // --- A formula (3.3, Easy-to-Read): its symbols are read in Greek ----------------------------
+  await setLevel(sec["3.3"], 1);
+  await page.goto(`${BASE}/sections/${sec["3.3"]}`);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  let formula = false;
+  for (let i = 0; i < 10 && !formula; i++) {
+    await page.waitForLoadState("networkidle");
+    formula = (await page.locator(".formula").count()) > 0;
+    const more = page.getByRole("button", { name: "Συνέχεια", exact: true });
+    if (!formula && (await more.isVisible().catch(() => false))) await more.click();
+    else break;
+  }
+  if (formula) await check(page, "study-formula", theme, device);
+  else problems.push(`[${device}/${theme}] δεν βρέθηκε ο τύπος της ενότητας 3.3`);
+
   // --- Level 4 (3.3): key points, own question, exam practice ---------------------------------
   await setLevel(sec["3.3"], 4);
   await go(`/sections/${sec["3.3"]}`, "study-level4");
@@ -199,7 +232,10 @@ async function run(theme, device) {
   await go("/settings", "settings");
   await go("/settings/text", "settings-text");
   await go("/settings/sound", "settings-sound");
+  // Two supporters: each row's buttons must say whose access they change.
+  const helpers = [await api("/supporters", "POST", { name: "Μαρία" }), await api("/supporters", "POST", { name: "Νίκος" })];
   await go("/settings/supporter", "supporter");
+  for (const h of helpers) await api(`/supporters/${h.id}`, "DELETE");
   await go("/accessibility", "statement");
   const supporter = await api("/supporters", "POST", { name: "Έλεγχος" });
   await go(`/shared/${supporter.token}`, "shared");

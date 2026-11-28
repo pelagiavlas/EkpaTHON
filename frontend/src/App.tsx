@@ -1,3 +1,4 @@
+import { Announcer } from "./announce";
 import { Route, Routes } from "react-router-dom";
 import { DemoFlagListener } from "./demo";
 import { Courses, NewCourse } from "./screens/Courses";
@@ -18,6 +19,7 @@ import { NotFound } from "./screens/NotFound";
 export function App() {
   return (
     <>
+      <Announcer />
       <a className="skip-link" href="#main">
         Πήγαινε στο κύριο περιεχόμενο
       </a>
