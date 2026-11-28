@@ -53,6 +53,26 @@ async function check(page, name, theme, device) {
   if (names.foreign.length) problems.push(`[${device}/${theme}] ${name}: κείμενο σημειωμένο σε άλλη γλώσσα (${names.foreign.join(", ")})`);
   if (names.listenPressed) problems.push(`[${device}/${theme}] ${name}: το «Άκου» έχει aria-pressed ενώ αλλάζει και όνομα`);
   if (names.duplicates.length) problems.push(`[${device}/${theme}] ${name}: κουμπιά με το ίδιο όνομα: ${names.duplicates.join(" | ")}`);
+  // Plain words (WCAG 3.1.4, 3.1.5) and where am I (2.4.8).
+  const words = await page.evaluate(() => {
+    const main = document.querySelector("main")?.cloneNode(true);
+    // Course material (Easy-to-Read blocks, the original) keeps its own numbers, e.g. z = 1,96.
+    main?.querySelectorAll(".table-view, .sr-only, .blocks, .original-paras").forEach((el) => el.remove());
+    const text = main?.innerText ?? "";
+    const path = location.pathname;
+    return {
+      shortMonth: text.match(/\d{1,2} (Ιαν|Φεβ|Μαρ|Απρ|Μαΐ|Μαϊ|Ιουν|Ιουλ|Αυγ|Σεπ|Οκτ|Νοε|Δεκ)(?![α-ωά-ώΐΰϊϋ])/)?.[0],
+      decimal: text.match(/\d+,\d+/)?.[0],
+      studying: /^\/(courses|chapters|sections)(\/|$)/.test(path),
+      coursesCurrent: !!document.querySelector('.bottomnav a[href="/courses"][aria-current="page"]'),
+      answering: /^\/sections\/\d+\/(questions|exam)$/.test(path),
+      titleParts: document.title.split(" · ").length,
+    };
+  });
+  if (words.shortMonth) problems.push(`[${device}/${theme}] ${name}: συντομευμένος μήνας «${words.shortMonth}»`);
+  if (words.decimal) problems.push(`[${device}/${theme}] ${name}: δεκαδικός αριθμός «${words.decimal}»`);
+  if (words.studying && !words.coursesCurrent) problems.push(`[${device}/${theme}] ${name}: το «Μαθήματα» δεν φαίνεται ως τρέχουσα θέση`);
+  if (words.answering && words.titleParts < 3) problems.push(`[${device}/${theme}] ${name}: ο τίτλος της σελίδας δεν λέει ποια ενότητα`);
   if (SHOTS) await page.screenshot({ path: join(SHOTS, `${device}-${theme}-${name}.png`), fullPage: true });
 }
 

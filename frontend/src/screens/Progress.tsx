@@ -7,9 +7,20 @@ import { useSettings } from "../settings";
 import type { CourseProgress, Progress } from "../types";
 import { useLoad } from "../useLoad";
 
-const dayFmt = new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "short" });
+// Full month names, never "24 Νοε" (WCAG 3.1.4).
+const dayFmt = new Intl.DateTimeFormat("el-GR", { day: "numeric", month: "long" });
 const fullFmt = new Intl.DateTimeFormat("el-GR", { weekday: "long", day: "numeric", month: "long" });
 const num = (x: number) => x.toLocaleString("el-GR", { maximumFractionDigits: 1 });
+
+/** Plain words instead of decimals (WCAG 3.1.5): "περίπου 1 υπόδειξη σε κάθε ερώτηση".
+ *  The exact numbers stay in the table under the chart. */
+export function aboutHints(x: number): string {
+  const n = Math.round(x);
+  const about = Number.isInteger(x) ? "" : "περίπου ";
+  if (n === 0) return x === 0 ? "καμία υπόδειξη" : "σχεδόν καμία υπόδειξη";
+  return `${about}${n} ${n === 1 ? "υπόδειξη" : "υποδείξεις"} σε κάθε ερώτηση`;
+}
+const AboutHints = (x: number) => aboutHints(x).replace(/^./, (c) => c.toUpperCase());
 
 /** Each week as a row of hands: one hand = one hint per question. Text says the same thing. */
 function WeekHands({ course }: { course: CourseProgress }) {
@@ -28,7 +39,7 @@ function WeekHands({ course }: { course: CourseProgress }) {
             <span className="week-value">
               {w.hints_per_question === null
                 ? "Δεν υπάρχουν απαντήσεις"
-                : `${num(w.hints_per_question)} υποδείξεις ανά ερώτηση (${w.questions} ερωτήσεις)`}
+                : `${AboutHints(w.hints_per_question)} (${w.questions} ερωτήσεις)`}
             </span>
           </li>
         );
@@ -100,7 +111,7 @@ function DailyChart({ course }: { course: CourseProgress }) {
         {tip && (
           <div className="tooltip" ref={tipBox} style={{ left: tipLeft }}>
             <strong>{dayFmt.format(new Date(tip.day))}</strong>
-            <span>{num(tip.hints_per_question)} υποδείξεις ανά ερώτηση</span>
+            <span>{AboutHints(tip.hints_per_question)}</span>
             <span>{tip.questions} ερωτήσεις</span>
           </div>
         )}
@@ -110,8 +121,8 @@ function DailyChart({ course }: { course: CourseProgress }) {
         <span>{dayFmt.format(new Date(days[days.length - 1].day))}</span>
       </p>
       <p id={`chart-summary-${course.id}`} className="chart-summary">
-        Από {num(days[0].hints_per_question)} υποδείξεις ανά ερώτηση στις {dayFmt.format(new Date(days[0].day))}
-        {" "}σε {num(days[days.length - 1].hints_per_question)} στις {dayFmt.format(new Date(days[days.length - 1].day))}.
+        Στις {dayFmt.format(new Date(days[0].day))}: {aboutHints(days[0].hints_per_question)}.
+        {" "}Στις {dayFmt.format(new Date(days[days.length - 1].day))}: {aboutHints(days[days.length - 1].hints_per_question)}.
       </p>
       <details className="table-view">
         <summary>Δες τα νούμερα σε πίνακα</summary>

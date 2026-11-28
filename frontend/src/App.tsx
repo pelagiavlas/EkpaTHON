@@ -1,4 +1,5 @@
 import { Announcer } from "./announce";
+import { SectionPlace } from "./place";
 import { Route, Routes } from "react-router-dom";
 import { DemoFlagListener } from "./demo";
 import { Courses, NewCourse } from "./screens/Courses";
@@ -35,10 +36,10 @@ export function App() {
         <Route path="/chapters/:id" element={<ChapterScreen />} />
         <Route path="/sections/:id" element={<StudyScreen />} />
         <Route path="/sections/:id/level" element={<ChangeLevel />} />
-        <Route path="/sections/:id/questions" element={<QuestionsScreen />} />
-        <Route path="/sections/:id/exam" element={<ExamScreen />} />
-        <Route path="/sections/:id/report" element={<ReportScreen />} />
-        <Route path="/sections/:id/word" element={<WordScreen />} />
+        <Route path="/sections/:id/questions" element={<SectionPlace><QuestionsScreen /></SectionPlace>} />
+        <Route path="/sections/:id/exam" element={<SectionPlace><ExamScreen /></SectionPlace>} />
+        <Route path="/sections/:id/report" element={<SectionPlace><ReportScreen /></SectionPlace>} />
+        <Route path="/sections/:id/word" element={<SectionPlace><WordScreen /></SectionPlace>} />
         <Route path="/help" element={<HelpScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
