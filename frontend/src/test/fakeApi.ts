@@ -32,6 +32,7 @@ export const OFFLINE = new ApiError("Δεν βρίσκω την εφαρμογή
 export const questionRoutes = {
   "GET /sections/1/questions": {
     section_id: 1, course_id: 1, level: 2, exam: false, ask_strategy: false, last_strategy: null,
+    review: { status: "reviewed", label: "Ελέγχθηκε από άνθρωπο." },
     questions: [{ id: 5, prompt: "Τι γίνεται με το διάστημα;", image: null, image_alt: null, mode: "open", options: [] }],
   },
   "GET /sections/1/study": {
@@ -39,6 +40,7 @@ export const questionRoutes = {
     course_id: 1, course_name: "Στατιστική", position: 4, total: 4, prev_id: null, next_id: null, demo: false,
     support: { section_id: 1, level: 2, proposal: null }, original: ["Το πρωτότυπο."],
     easy: { blocks: [{ type: "text", text: "Ρωτάμε πολλούς ανθρώπους." }], glossary: [], source: "fixture" },
+    review: { status: "reviewed", label: "Ελέγχθηκε από άνθρωπο." },
   },
   "POST /questions/5/attempts": { attempt_id: 9, new_milestones: [] },
   "POST /attempts/9/answer": {

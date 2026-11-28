@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChartColumn, Settings as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, BookOpen, ChartColumn, MessageCircle, Settings as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
 import { useSpeech, type SpeechPart } from "../speech";
 
 interface ScreenProps {
@@ -19,6 +19,7 @@ interface ScreenProps {
 export function Screen({ title, back, listen, autoRead = false, hideNav = false, children }: ScreenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const speech = useSpeech();
   const parts = listen ?? [{ text: title }];
 
@@ -62,6 +63,15 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
           {title}
         </h1>
         {children}
+        {/* Help from a person, last on every student screen, always the same words (WCAG 3.2.6). */}
+        {!hideNav && pathname !== "/help" && (
+          <p className="help-link">
+            <Link className="text-link" to="/help">
+              <MessageCircle aria-hidden="true" />
+              Χρειάζομαι να μιλήσω με κάποιον
+            </Link>
+          </p>
+        )}
       </main>
       {!hideNav && (
         <nav className="bottomnav" aria-label="Κύριο μενού">

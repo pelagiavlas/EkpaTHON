@@ -173,6 +173,23 @@ async function run(theme, device) {
   await page.getByText("Σωστά. Το βρήκες.").waitFor();
   await check(page, "question-level3-answered", theme, device);
 
+  // --- Mentor feedback: «Κάτι δεν μου φαίνεται σωστό», «Δεν ξέρω αυτή τη λέξη», help -------------
+  await go(`/sections/${sec["3.4"]}/report`, "report");
+  await page.getByLabel("Μια εικόνα").check();
+  await page.getByRole("button", { name: "Στείλε" }).click();
+  await page.getByRole("heading", { level: 1, name: "Το στείλαμε" }).waitFor();
+  await check(page, "report-sent", theme, device);
+  await go(`/sections/${sec["3.4"]}/word`, "word");
+  await page.getByLabel("Ποια λέξη δεν ξέρεις;").fill("δείγματος");
+  await page.getByRole("button", { name: "Βρες την εξήγηση" }).click();
+  await page.locator(".notice-success").waitFor();
+  await page.getByLabel("Ποια λέξη δεν ξέρεις;").fill("ετερογένεια");
+  await page.getByRole("button", { name: "Βρες την εξήγηση" }).click();
+  await page.getByText("Θα την εξηγήσει άνθρωπος").waitFor();
+  await check(page, "word-explained-and-noted", theme, device);
+  await go(`/sections/${sec["3.4"]}`, "study-reported-label");
+  await go("/help", "help");
+
   // --- A formula (3.3, Easy-to-Read): its symbols are read in Greek ----------------------------
   await setLevel(sec["3.3"], 1);
   await page.goto(`${BASE}/sections/${sec["3.3"]}`);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, ChartColumn, ChevronRight, CircleCheck, CircleHelp, Footprints, HandHelping, Image as ImageIcon,
+  BookOpen, ChartColumn, ChevronRight, CircleCheck, CircleHelp, Flag, Footprints, HandHelping, Image as ImageIcon,
   Lightbulb, ListChecks, MapPin, PenLine, Save, Send, Users, Volume2, X,
 } from "lucide-react";
 import { api, errorText } from "../api";
@@ -12,9 +12,10 @@ import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Sup
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
 import type {
-  AnswerResult, Concept, Hint, Milestone, Note, Option, PickResult, Proposal, Question, Questions, Study, Support,
+  AnswerResult, Concept, Hint, Milestone, Note, Option, PickResult, Proposal, Question, Questions, Review, Study, Support,
 } from "../types";
 import { useLoad } from "../useLoad";
+import { ReviewLabel } from "./Feedback";
 
 type Phase = "intro" | "menu" | "keypoints" | "own" | "question" | "proposal" | "strategy" | "done";
 
@@ -170,6 +171,7 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
       showSection={showSection}
       setShowSection={setShowSection}
       onNext={nextQuestion}
+      review={data.review}
     />
   );
 }
@@ -221,8 +223,9 @@ function OneQuestion(props: {
   showSection: boolean;
   setShowSection: (v: boolean) => void;
   onNext: (result: AnswerResult) => void;
+  review: Review;
 }) {
-  const { question, number, total, level, back, study, easySection, showSection, setShowSection, onNext } = props;
+  const { question, number, total, level, back, study, easySection, showSection, setShowSection, onNext, review } = props;
   const { settings } = useSettings();
   const speech = useSpeech();
   const [attemptId, setAttemptId] = useState<number | null>(null);
@@ -355,6 +358,7 @@ function OneQuestion(props: {
   return (
     <Screen title={`Ερώτηση ${number} από ${total}`} back={back} listen={listen} autoRead={settings.autoRead}>
       <MilestoneNotes items={milestones} />
+      <ReviewLabel review={review} />
       <h2 className="question-prompt">{question.prompt}</h2>
       {question.image && <Pictogram name={question.image} alt={question.image_alt ?? ""} />}
 
@@ -486,6 +490,12 @@ function OneQuestion(props: {
           </>
         )}
       </div>
+      <p className="feedback-links">
+        <Link className="text-link" to={`${back}/report?question=${question.id}`}>
+          <Flag aria-hidden="true" />
+          Κάτι δεν μου φαίνεται σωστό
+        </Link>
+      </p>
     </Screen>
   );
 }

@@ -209,3 +209,27 @@ class ClassConfirmation(SQLModel, table=True):
     asked_on: date | None = None
     created_at: datetime = Field(default_factory=datetime.now)
     simulated: bool = False
+
+
+class ContentReport(SQLModel, table=True):
+    """«Κάτι δεν μου φαίνεται σωστό»: the student thinks some content is wrong. A person checks it."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    section_id: int = Field(foreign_key="section.id", index=True)
+    question_id: int | None = Field(default=None, foreign_key="question.id")
+    about: str  # "easy" | "question" | "picture" | "other"
+    text: str = ""
+    created_at: datetime = Field(default_factory=datetime.now)
+    resolved_at: datetime | None = None
+
+
+class UnknownWord(SQLModel, table=True):
+    """«Δεν ξέρω αυτή τη λέξη». Words with no explanation yet wait for a person to add one."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    section_id: int = Field(foreign_key="section.id", index=True)
+    word: str
+    gloss: str | None = None  # the explanation found when the student asked, if any
+    created_at: datetime = Field(default_factory=datetime.now)
+    resolved_at: datetime | None = None
+

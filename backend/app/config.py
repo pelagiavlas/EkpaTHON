@@ -46,6 +46,7 @@ class Config:
     search: SearchConfig
     bkt: BKTConfig
     engine: str = "bkt"  # "bkt" or "rules" (the simple rules of [fading], kept as fallback)
+    help_contacts: tuple[dict, ...] = ()  # «Χρειάζομαι να μιλήσω με κάποιον»: [[help.contacts]]
 
 
 @lru_cache
@@ -56,4 +57,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         search=SearchConfig(**data.get("search", {})),
         bkt=BKTConfig(**data.get("bkt", {})),
         engine=data.get("engine", {}).get("fading", "bkt"),
+        help_contacts=tuple(data.get("help", {}).get("contacts", [])),
     )

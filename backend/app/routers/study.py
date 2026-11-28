@@ -12,6 +12,7 @@ from sqlmodel import Session, select
 from app.config import load_config
 from app.content import get_provider
 from app.content.mock import as_section_input
+from app.content.review import review_of
 from app.content.schema import Block, EasyRead, QuestionContent
 from app.db import get_session
 from app.learning import answers, service
@@ -83,6 +84,7 @@ def study(section_id: int, session: Session = Depends(get_session)):
         original=json.loads(section.paragraphs_json),
         easy=EasyOut(blocks=easy.blocks, glossary=easy.glossary, source=easy.source),
         demo=demo_mode(),
+        review=review_of(session, section.id, easy.source),
     )
 
 
@@ -197,6 +199,7 @@ def questions(section_id: int, exam: bool = False, session: Session = Depends(ge
     return QuestionsOut(
         section_id=section.id, course_id=course.id, level=level, exam=exam, questions=out, ask_strategy=ask,
         last_strategy=LastStrategy(choice=last.choice, label=STRATEGY_LABELS[last.choice]) if last and ask else None,
+        review=review_of(session, section.id, easy_read(session, section).source),
     )
 
 

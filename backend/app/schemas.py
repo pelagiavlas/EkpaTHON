@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.content.schema import Block, GlossaryEntry
 
@@ -97,6 +97,13 @@ class DocumentOut(BaseModel):
 
 # --- study ----------------------------------------------------------------
 
+class ReviewOut(BaseModel):
+    """Who checked this content, in words the student sees next to it."""
+
+    status: Literal["reviewed", "auto", "reported"]
+    label: str
+
+
 class EasyOut(BaseModel):
     blocks: list[Block]
     glossary: list[GlossaryEntry]
@@ -119,6 +126,7 @@ class StudyOut(BaseModel):
     original: list[str]
     easy: EasyOut
     demo: bool  # DEMO_MODE=true: the level preview for the presentation is offered
+    review: ReviewOut
 
 
 class VisitOut(BaseModel):
@@ -155,6 +163,7 @@ class QuestionsOut(BaseModel):
     questions: list[QuestionOut]
     ask_strategy: bool  # level 3: ask "Τι σε βοήθησε;" at the end
     last_strategy: LastStrategy | None
+    review: ReviewOut
 
 
 class AttemptOut(BaseModel):
@@ -402,3 +411,47 @@ class PlanOut(BaseModel):
 
 class TeachingIn(BaseModel):
     unit_id: int
+
+
+# --- mentor feedback: reports, unknown words, help -----------------------------
+
+class ReportIn(BaseModel):
+    about: Literal["easy", "question", "picture", "other"]
+    question_id: int | None = None
+    text: str = Field("", max_length=500)
+
+
+class ReportOut(BaseModel):
+    id: int
+    message: str
+
+
+class WordIn(BaseModel):
+    word: str = Field(min_length=1, max_length=60)
+
+    @field_validator("word")
+    @classmethod
+    def not_blank(cls, word: str) -> str:
+        if not word.strip():
+            raise ValueError("Γράψε τη λέξη.")
+        return word.strip()
+
+
+class WordOut(BaseModel):
+    id: int
+    word: str
+    gloss: str | None  # None: no explanation yet, a person will add one
+
+
+class HelpContact(BaseModel):
+    name: str
+    about: str = ""
+    phone: str = ""
+    email: str = ""
+    url: str = ""
+
+
+class HelpOut(BaseModel):
+    contacts: list[HelpContact]
+    supporters: list[str]  # names of people the student gave access to
+

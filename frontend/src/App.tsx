@@ -14,6 +14,7 @@ import { SettingsColors, SettingsHome, SettingsMotion, SettingsSound, SettingsTe
 import { SupporterScreen } from "./screens/Supporter";
 import { AccessibilityStatement } from "./screens/Statement";
 import { NotFound } from "./screens/NotFound";
+import { HelpScreen, ReportScreen, WordScreen } from "./screens/Feedback";
 
 // No questions and no test before first use: the app opens straight on "Σήμερα".
 export function App() {
@@ -36,6 +37,9 @@ export function App() {
         <Route path="/sections/:id/level" element={<ChangeLevel />} />
         <Route path="/sections/:id/questions" element={<QuestionsScreen />} />
         <Route path="/sections/:id/exam" element={<ExamScreen />} />
+        <Route path="/sections/:id/report" element={<ReportScreen />} />
+        <Route path="/sections/:id/word" element={<WordScreen />} />
+        <Route path="/help" element={<HelpScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/text" element={<SettingsText />} />

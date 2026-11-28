@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Info, PenLine, Sparkles } from "lucide-react";
+import { BookA, Check, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Flag, Info, PenLine, Sparkles } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, paginate, visibleBlocks } from "../components/Blocks";
@@ -8,6 +8,7 @@ import { LevelSteps, LEVELS, Loading, Notice } from "../components/common";
 import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
 import { LevelChoice } from "./Course";
 import { sectionLabel } from "./Chapter";
+import { ReviewLabel } from "./Feedback";
 import { useSettings } from "../settings";
 import type { Milestone, Study, Support } from "../types";
 import { useLoad } from "../useLoad";
@@ -106,6 +107,7 @@ function StudySection({ id }: { id: string }) {
           <p className="step-count">
             Ενότητα {data.position} από {data.total} · {data.document_title}
           </p>
+          <ReviewLabel review={data.review} />
           <div className="level-row">
             <LevelSteps level={realLevel} compact />
             <Link className="text-link" to={`/sections/${id}/level`}>Άλλαξε τρόπο μελέτης</Link>
@@ -139,9 +141,9 @@ function StudySection({ id }: { id: string }) {
 
           {shown === "easy" ? (
             <section aria-labelledby="page-title">
-              {data.easy.source === "rules" && (
+              {data.review.status !== "reviewed" && (
                 <Notice icon={Info}>
-                  <p>Αυτό το κείμενο απλοποιήθηκε αυτόματα. Αν κάτι δεν είναι καθαρό, δες το πρωτότυπο.</p>
+                  <p>Αν κάτι δεν είναι καθαρό, δες το πρωτότυπο.</p>
                 </Notice>
               )}
               <h2 id="page-title" ref={pageHeading} tabIndex={-1} className="page-title">
@@ -191,6 +193,20 @@ function StudySection({ id }: { id: string }) {
               </button>
             )}
           </div>
+          <ul className="plain-list feedback-links">
+            <li>
+              <Link className="text-link" to={`/sections/${id}/word`}>
+                <BookA aria-hidden="true" />
+                Δεν ξέρω αυτή τη λέξη
+              </Link>
+            </li>
+            <li>
+              <Link className="text-link" to={`/sections/${id}/report`}>
+                <Flag aria-hidden="true" />
+                Κάτι δεν μου φαίνεται σωστό
+              </Link>
+            </li>
+          </ul>
         </>
       )}
     </Screen>

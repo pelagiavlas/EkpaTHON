@@ -89,6 +89,11 @@ export interface GlossaryEntry {
   gloss: string;
 }
 
+export interface Review {
+  status: "reviewed" | "auto" | "reported";
+  label: string;
+}
+
 export interface Study {
   id: number;
   number: string | null;
@@ -105,6 +110,7 @@ export interface Study {
   original: string[];
   easy: { blocks: Block[]; glossary: GlossaryEntry[]; source: string };
   demo: boolean;
+  review: Review;
 }
 
 export interface Option {
@@ -130,6 +136,7 @@ export interface Questions {
   questions: Question[];
   ask_strategy: boolean;
   last_strategy: { choice: string; label: string } | null;
+  review: Review;
 }
 
 export interface Hint {
@@ -249,3 +256,23 @@ export interface Plan {
   next: { section_id: number; text: string } | null;
   simulated_eclass: boolean;
 }
+
+export interface WordResult {
+  id: number;
+  word: string;
+  gloss: string | null;
+}
+
+export interface HelpContact {
+  name: string;
+  about: string;
+  phone: string;
+  email: string;
+  url: string;
+}
+
+export interface HelpPeople {
+  contacts: HelpContact[];
+  supporters: string[];
+}
+
