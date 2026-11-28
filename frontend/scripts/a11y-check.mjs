@@ -23,8 +23,31 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const problems = [];
 
+// Requests still open per page, to explain a page that never goes quiet.
+const pending = new WeakMap();
+const notes = [];
+function track(page) {
+  if (pending.has(page)) return;
+  const open = new Set();
+  pending.set(page, open);
+  page.on("request", (r) => open.add(r));
+  page.on("requestfinished", (r) => open.delete(r));
+  page.on("requestfailed", (r) => open.delete(r));
+}
+
+async function settle(page, name) {
+  track(page);
+  try {
+    await page.waitForLoadState("networkidle", { timeout: 10000 });
+  } catch {
+    const urls = [...pending.get(page)].map((r) => r.url().replace(BASE, "")).slice(0, 3);
+    notes.push(`${name}: η σελίδα δεν ησύχασε σε 10s (ανοιχτά: ${urls.join(", ") || "κανένα"})`);
+    await page.waitForLoadState("load");
+  }
+}
+
 async function check(page, name, theme, device) {
-  await page.waitForLoadState("networkidle");
+  await settle(page, name);
   await page.waitForTimeout(150);
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   results.push({ name, theme, device, violations });
@@ -53,6 +76,17 @@ async function check(page, name, theme, device) {
   if (names.foreign.length) problems.push(`[${device}/${theme}] ${name}: κείμενο σημειωμένο σε άλλη γλώσσα (${names.foreign.join(", ")})`);
   if (names.listenPressed) problems.push(`[${device}/${theme}] ${name}: το «Άκου» έχει aria-pressed ενώ αλλάζει και όνομα`);
   if (names.duplicates.length) problems.push(`[${device}/${theme}] ${name}: κουμπιά με το ίδιο όνομα: ${names.duplicates.join(" | ")}`);
+  // Paragraphs of the Easy-to-Read text: the gap between them is at least one line (WCAG 1.4.8).
+  const tight = await page.evaluate(() => {
+    const blocks = [...document.querySelectorAll(".blocks > *")];
+    for (let i = 1; i < blocks.length; i++) {
+      const gap = blocks[i].getBoundingClientRect().top - blocks[i - 1].getBoundingClientRect().bottom;
+      const line = parseFloat(getComputedStyle(blocks[i]).lineHeight);
+      if (gap < line - 1) return `${Math.round(gap)}px < ${Math.round(line)}px`;
+    }
+    return null;
+  });
+  if (tight) problems.push(`[${device}/${theme}] ${name}: παράγραφοι πολύ κοντά (${tight})`);
   // Plain words (WCAG 3.1.4, 3.1.5) and where am I (2.4.8).
   const words = await page.evaluate(() => {
     const main = document.querySelector("main")?.cloneNode(true);
@@ -89,7 +123,8 @@ const setLevel = (sectionId, level) => api(`/sections/${sectionId}/level`, "POST
 
 async function run(theme, device) {
   const settings = await api("/settings");
-  const chosen = { ...settings, fontScale: 1.25, lineSpacing: 2, highContrast: theme === "contrast", autoRead: false, onboarded: true };
+  const colorTheme = theme === "soft" || theme === "dark" ? theme : "light";
+  const chosen = { ...settings, fontScale: 1.25, lineSpacing: 2, highContrast: theme === "contrast", colorTheme, autoRead: false, onboarded: true };
   await api("/settings", "PUT", chosen);
 
   const browser = await chromium.launch();
@@ -101,6 +136,13 @@ async function run(theme, device) {
     await check(page, name, theme, device);
   };
 
+  // The colour theme the student chose is the one on the page (WCAG 1.4.8).
+  await page.goto(`${BASE}/settings/colors`);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  const applied = await page.evaluate(() => document.documentElement.dataset.theme ?? "light");
+  if (applied !== colorTheme) problems.push(`[${device}/${theme}] το θέμα χρωμάτων «${colorTheme}» δεν εφαρμόστηκε (${applied})`);
+  await check(page, "settings-colors", theme, device);
+
   // First use: the one-time tip with its only question (read each screen by itself?).
   await api("/settings", "PUT", { ...chosen, onboarded: false });
   await go("/courses", "courses-first-tip");
@@ -109,7 +151,7 @@ async function run(theme, device) {
   // "Σήμερα" with the demo clock: before the 11:00 class, then after it.
   await go("/?demo=1", "today-before");
   await page.getByRole("button", { name: "Μετά το μάθημα (13:00)" }).click();
-  await page.waitForLoadState("networkidle");
+  await settle(page, "after-click");
   await check(page, "today-after", theme, device);
   const confirmYes = page.getByRole("button", { name: "Ναι", exact: true });
   if (await confirmYes.isVisible().catch(() => false)) {
@@ -216,7 +258,7 @@ async function run(theme, device) {
   await page.getByRole("heading", { level: 1 }).waitFor();
   let formula = false;
   for (let i = 0; i < 10 && !formula; i++) {
-    await page.waitForLoadState("networkidle");
+    await settle(page, "after-click");
     formula = (await page.locator(".formula").count()) > 0;
     const more = page.getByRole("button", { name: "Συνέχεια", exact: true });
     if (!formula && (await more.isVisible().catch(() => false))) await more.click();
@@ -311,7 +353,7 @@ async function layout() {
   const zoom = await (await browser.newContext({ viewport: ZOOM_400, locale: "el-GR" })).newPage();
   for (const [path, name] of paths) {
     await zoom.goto(`${BASE}${path}`);
-    await zoom.waitForLoadState("networkidle");
+    await settle(zoom, `zoom ${name}`);
     const room = await zoom.evaluate(() => {
       const fixed = (sel) => {
         const el = document.querySelector(sel);
@@ -346,7 +388,7 @@ async function layout() {
   const spaced = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "el-GR" })).newPage();
   for (const [path, name] of paths) {
     await spaced.goto(`${BASE}${path}`);
-    await spaced.waitForLoadState("networkidle");
+    await settle(spaced, `spacing ${name}`);
     await spaced.addStyleTag({ content: TEXT_SPACING });
     const cut = await spaced.evaluate(() => [...document.querySelectorAll("body *")]
       .filter((el) => !el.closest(".sr-only") && el.textContent.trim() && el.children.length === 0)
@@ -424,7 +466,9 @@ async function layout() {
 
 const LAYOUT_ONLY = process.env.A11Y_LAYOUT_ONLY === "1";
 if (!LAYOUT_ONLY) {
-  for (const theme of ["normal", "contrast"]) {
+  // A11Y_THEMES=dark,soft runs only those themes.
+  const themes = process.env.A11Y_THEMES?.split(",") ?? ["normal", "contrast", "soft", "dark"];
+  for (const theme of themes) {
     for (const device of ["phone", "laptop"]) await run(theme, device);
   }
 }
@@ -439,5 +483,6 @@ for (const r of results) {
   }
 }
 problems.forEach((p) => console.log(p));
+notes.forEach((n) => console.log(`(σημείωση, όχι πρόβλημα) ${n}`));
 console.log(`\n${results.length} οθόνες ελέγχθηκαν, ${total} προβλήματα axe, ${problems.length} προβλήματα ρυθμίσεων.`);
 process.exit(total || problems.length ? 1 : 0);

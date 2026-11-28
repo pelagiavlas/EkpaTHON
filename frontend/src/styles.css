@@ -29,7 +29,58 @@
   color-scheme: light;
 }
 
-:root.high-contrast {
+/* Colour themes the student chooses (WCAG 1.4.8). Every text colour is at least 7:1 on its
+   background, borders and focus at least 3:1. High contrast, below, wins over them. */
+:root[data-theme="soft"] {
+  --bg: #fbf6e9;
+  --surface: #f3ecd9;
+  --text: #1d1a14;
+  --muted: #453e32;
+  --border: #5b5345;
+  --border-soft: #cbc1a9;
+  --primary: #0b3a80;
+  --primary-strong: #072a5e;
+  --primary-ink: #ffffff;
+  --primary-soft: #e9e5dc;
+  --success: #0b5226;
+  --success-bg: #ecf1dc;
+  --warm: #5c3b00;
+  --warm-bg: #f8ebcc;
+  --error: #7f1a10;
+  --error-bg: #f9e3da;
+  --focus: #9a3c00;
+  --highlight: #fbe48a;
+  --tooltip-bg: #1d1a14;
+  --tooltip-ink: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1e1f22;
+  --surface: #2a2c30;
+  --text: #f2f2f2;
+  --muted: #d3d6db;
+  --border: #c4c8cf;
+  --border-soft: #5f636b;
+  --primary: #a8c8ff;
+  --primary-strong: #c9ddff;
+  --primary-ink: #111418;
+  --primary-soft: #28364c;
+  --success: #93e3aa;
+  --success-bg: #1f2d24;
+  --warm: #ffd583;
+  --warm-bg: #302a1c;
+  --error: #ffb4aa;
+  --error-bg: #3a2422;
+  --focus: #ffb36b;
+  --highlight: #4d4214;
+  --tooltip-bg: #f2f2f2;
+  --tooltip-ink: #111418;
+  color-scheme: dark;
+}
+
+:root.high-contrast,
+:root.high-contrast[data-theme] {
   --bg: #000000;
   --surface: #000000;
   --text: #ffffff;
@@ -705,9 +756,10 @@ input[aria-invalid="true"] {
   color: var(--muted);
   margin: 1rem 0 0.5rem;
 }
+/* At least one line between paragraphs, growing with the student's line-spacing setting (WCAG 1.4.8). */
 .blocks {
   display: grid;
-  gap: 0.25rem;
+  gap: calc(var(--line-height) * 1.2rem);
 }
 .block {
   font-size: 1.1rem;

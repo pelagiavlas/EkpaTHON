@@ -14,6 +14,7 @@ export function deviceDefaults(): Settings {
     fontScale: 1,
     lineSpacing: 1.6,
     highContrast: media("(prefers-contrast: more)") || media("(forced-colors: active)"),
+    colorTheme: "light",
     reducedMotion: media("(prefers-reduced-motion: reduce)"),
     readAloud: true,
     autoRead: false,
@@ -44,6 +45,7 @@ export function applySettings(s: Settings) {
   root.style.setProperty("--font-scale", String(s.fontScale));
   root.style.setProperty("--line-height", String(s.lineSpacing));
   root.classList.toggle("high-contrast", s.highContrast);
+  root.dataset.theme = s.colorTheme ?? "light"; // high contrast, when on, wins over the theme
   root.classList.toggle("reduce-motion", s.reducedMotion);
 }
 

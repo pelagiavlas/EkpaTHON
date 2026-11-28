@@ -265,7 +265,7 @@ def test_easy_text_used_often_brings_a_proposal_not_a_change(setup):
 
 def test_settings_never_change_with_the_level(setup):
     client, _, _, sections = setup
-    chosen = {"fontScale": 1.5, "lineSpacing": 2.0, "highContrast": True, "reducedMotion": True,
+    chosen = {"fontScale": 1.5, "lineSpacing": 2.0, "highContrast": True, "colorTheme": "dark", "reducedMotion": True,
               "readAloud": True, "autoRead": False, "voiceRate": 0.7, "onboarded": True}
     client.put("/api/settings", json=chosen)
     for level in (1, 2, 3, 4, 1):
@@ -419,3 +419,11 @@ def test_students_never_get_probabilities(setup):
     assert concepts == [{"concept": "μέγεθος δείγματος", "label_key": "learning", "label": "Το μαθαίνεις"}]
     progress = json.dumps(client.get("/api/progress").json())
     assert "p_known" not in progress and "0.52" not in progress
+
+
+def test_colour_theme_is_kept_and_checked(client):
+    """WCAG 1.4.8: the student chooses the colours: light (default), soft (cream) or dark grey."""
+    assert client.get("/api/settings").json()["colorTheme"] == "light"
+    saved = client.put("/api/settings", json={"colorTheme": "soft", "onboarded": True}).json()
+    assert saved["colorTheme"] == "soft" and client.get("/api/settings").json()["colorTheme"] == "soft"
+    assert client.put("/api/settings", json={"colorTheme": "purple"}).status_code == 422

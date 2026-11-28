@@ -18,7 +18,8 @@ class Settings(BaseModel):
 
     fontScale: float = Field(1.0, ge=1.0, le=2.0)
     lineSpacing: float = Field(1.6, ge=1.4, le=2.4)
-    highContrast: bool = False
+    highContrast: bool = False  # overrides the colour theme
+    colorTheme: Literal["light", "soft", "dark"] = "light"  # WCAG 1.4.8: colours chosen by the student
     reducedMotion: bool = False
     readAloud: bool = True
     autoRead: bool = False  # never talks over a screen reader unless asked (WCAG 1.4.2)

@@ -87,8 +87,15 @@ export function SettingsColors() {
   const { settings, change, status } = useSaved();
   return (
     <Screen title="Χρώματα και αντίθεση" back="/settings">
+      <OptionGroup legend="Χρώματα" name="theme" value={settings.colorTheme} onChange={(v) => change({ colorTheme: v })}
+        options={[
+          { value: "light", label: "Φωτεινά: άσπρο φόντο, σκούρα γράμματα" },
+          { value: "soft", label: "Απαλά: κρεμ φόντο, σκούρα γράμματα" },
+          { value: "dark", label: "Σκούρα: σκούρο γκρι φόντο, ανοιχτά γράμματα" },
+        ]} />
       <OptionGroup legend="Έντονη αντίθεση: μαύρο φόντο, άσπρα και κίτρινα γράμματα" name="contrast" value={settings.highContrast}
         onChange={(v) => change({ highContrast: v })} options={onOff} />
+      <p>Αν διαλέξεις έντονη αντίθεση, αυτή ισχύει αντί για τα χρώματα από πάνω.</p>
       {status}
     </Screen>
   );

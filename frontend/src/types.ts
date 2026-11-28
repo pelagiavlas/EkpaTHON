@@ -4,6 +4,7 @@ export interface Settings {
   fontScale: number;
   lineSpacing: number;
   highContrast: boolean;
+  colorTheme: "light" | "soft" | "dark";
   reducedMotion: boolean;
   readAloud: boolean;
   autoRead: boolean;
