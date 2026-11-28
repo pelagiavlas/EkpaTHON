@@ -9,13 +9,13 @@ from sqlmodel import Session, select
 from app.config import load_config
 from app.learning import bkt
 from app.learning.fading import (
-    LEVEL_NAMES, MAX_LEVEL, MIN_LEVEL, PROPOSAL_MESSAGES, SEARCH_FROM_LEVEL, Outcome, easy_text_proposal, propose,
+    LEVEL_NAMES, MAX_LEVEL, MIN_LEVEL, SEARCH_FROM_LEVEL, Outcome, change_message, easy_text_proposal, propose,
 )
 from app.models import (
     Attempt, ConceptMastery, Course, Document, LevelChange, Milestone, Section, SectionSupport, Visit,
 )
 from app.schemas import (
-    ChapterLevels, ConceptOut, CourseProgress, DayPoint, LevelStep, MilestoneOut, ProposalOut, SectionLevel, SupportOut, WeekPoint,
+    ChangeOut, ChapterLevels, ConceptOut, CourseProgress, DayPoint, LevelStep, MilestoneOut, SectionLevel, SupportOut, WeekPoint,
 )
 
 MILESTONES = {
@@ -44,27 +44,55 @@ def support(session: Session, section_id: int) -> SectionSupport:
     return sup
 
 
-def proposal_out(sup: SectionSupport) -> ProposalOut | None:
-    if sup.proposal_to is None or sup.proposal_to == sup.level:
+AUTO_REASONS = ("bkt_up", "bkt_down", "rules_up", "rules_down", "hints_down", "easy_use", "known_start")
+
+
+def change_out(session: Session, section_id: int, today: date) -> ChangeOut | None:
+    """The automatic change of today, if any, with its explanation."""
+    row = session.exec(
+        select(LevelChange).where(LevelChange.section_id == section_id, LevelChange.reason.in_(AUTO_REASONS))
+        .order_by(LevelChange.created_at.desc(), LevelChange.id.desc())
+    ).first()
+    if row is None or row.created_at.date() != today:
         return None
-    return ProposalOut(
-        reason=sup.proposal_reason or "",
-        from_level=sup.level,
-        to_level=sup.proposal_to,
-        message=PROPOSAL_MESSAGES.get(sup.proposal_reason or "", "Θες να αλλάξεις τον τρόπο μελέτης;"),
-    )
+    return ChangeOut(reason=row.reason, from_level=row.from_level, to_level=row.to_level,
+                     message=change_message(row.reason, row.from_level, row.to_level))
 
 
-def support_out(sup: SectionSupport, milestones: list[MilestoneOut] | None = None) -> SupportOut:
-    return SupportOut(
-        section_id=sup.section_id, level=sup.level, level_name=LEVEL_NAMES[sup.level],
-        proposal=proposal_out(sup), new_milestones=milestones or [],
-    )
+def support_out(sup: SectionSupport, milestones: list[MilestoneOut] | None = None,
+                change: ChangeOut | None = None) -> SupportOut:
+    return SupportOut(section_id=sup.section_id, level=sup.level, level_name=LEVEL_NAMES[sup.level],
+                      change=change, new_milestones=milestones or [])
 
 
-def _propose(sup: SectionSupport, to_level: int, reason: str) -> None:
-    sup.proposal_to = max(MIN_LEVEL, min(MAX_LEVEL, to_level))
-    sup.proposal_reason = reason
+def _set_pending(sup: SectionSupport, direction: int, reason: str, since: datetime | None = None) -> None:
+    """Always ONE step from the current level."""
+    to = max(MIN_LEVEL, min(MAX_LEVEL, sup.level + direction))
+    if to == sup.level:
+        return
+    if (sup.proposal_to, sup.proposal_reason) != (to, reason):
+        sup.pending_since = since or datetime.now()
+    sup.proposal_to, sup.proposal_reason = to, reason
+
+
+def _clear_pending(sup: SectionSupport) -> None:
+    sup.proposal_to = sup.proposal_reason = sup.pending_since = None
+
+
+def apply_pending(session: Session, section_id: int, now: datetime) -> list[MilestoneOut]:
+    """At the start of a visit: a pending change from an EARLIER day is applied, one step,
+    at most one change per section per day. Never during a visit (the evidence of today waits)."""
+    sup = support(session, section_id)
+    if sup.proposal_to is None or sup.pending_since is None or sup.pending_since.date() >= now.date():
+        return []
+    changed_today = session.exec(
+        select(LevelChange).where(LevelChange.section_id == section_id, LevelChange.accepted == True)  # noqa: E712
+        .order_by(LevelChange.created_at.desc())
+    ).first()
+    if changed_today is not None and changed_today.created_at.date() == now.date():
+        return []
+    step = 1 if sup.proposal_to > sup.level else -1
+    return set_level(session, section_id, sup.level + step, sup.proposal_reason or "", now)
 
 
 # --- knowledge tracing (BKT) per concept ----------------------------------------
@@ -120,9 +148,10 @@ def _bkt_direction(session: Session, sup: SectionSupport, section: Section, cour
     return None
 
 
-def update_proposal(session: Session, section_id: int, concept: str | None = None) -> SectionSupport:
-    """After a finished answer: propose (never apply) a change for THIS section.
-    engine = "bkt": knowledge per concept. engine = "rules": the simple rules of [fading]."""
+def update_pending(session: Session, section_id: int, concept: str | None = None) -> SectionSupport:
+    """After a finished answer: decide (never apply now) a one-step change for THIS section.
+    engine = "bkt": up when every concept is known, down when the concept being worked on is not;
+    also down when hints are needed often. engine = "rules": the simple rules of [fading]."""
     config = load_config()
     sup = support(session, section_id)
     attempts = session.exec(
@@ -131,31 +160,34 @@ def update_proposal(session: Session, section_id: int, concept: str | None = Non
             Attempt.finished_at >= sup.window_start,
         ).order_by(Attempt.finished_at)
     ).all()
+    outcomes = [
+        Outcome(a.hints_used, bool(a.correct), a.wrong_tries, search=a.level >= SEARCH_FROM_LEVEL,
+                fell_back=a.fell_back, self_checked=a.self_checked)
+        for a in attempts
+    ]
+    rules = propose(sup.level, outcomes, config.fading)
     if config.engine == "bkt":
         section = session.get(Section, section_id)
         course_id = session.get(Document, section.document_id).course_id
-        # After a decision ("yes" or "not now"), wait for a few new answers before proposing again.
+        # After a change, wait for a few new answers before deciding again.
         enough = len(attempts) >= config.bkt.min_observations
         direction = _bkt_direction(session, sup, section, course_id, concept) if enough else None
-        reasons = {"up": "known_up", "down": "concept_down"}
+        reason = {"up": "bkt_up", "down": "bkt_down"}.get(direction or "")
+        if direction is None and rules == "down":  # hints needed often
+            direction, reason = "down", "hints_down"
     else:
-        outcomes = [
-            Outcome(a.hints_used, bool(a.correct), a.wrong_tries, search=a.level >= SEARCH_FROM_LEVEL,
-                    fell_back=a.fell_back, self_checked=a.self_checked)
-            for a in attempts
-        ]
-        direction = propose(sup.level, outcomes, config.fading)
-        reasons = {"up": "fading_up", "down": "fading_down"}
+        direction = rules
+        reason = {"up": "rules_up", "down": "rules_down"}.get(direction or "")
     if direction:
-        _propose(sup, sup.level + (1 if direction == "up" else -1), reasons[direction])
-    elif sup.proposal_reason in ("fading_up", "fading_down", "known_up", "concept_down"):
-        sup.proposal_to = sup.proposal_reason = None
+        _set_pending(sup, 1 if direction == "up" else -1, reason)
+    elif sup.proposal_reason in ("bkt_up", "bkt_down", "rules_up", "rules_down", "hints_down"):
+        _clear_pending(sup)  # the evidence is gone
     session.add(sup)
     return sup
 
 
 def check_easy_use(session: Session, section_id: int) -> SectionSupport:
-    """Levels 3-4: the Easy-to-Read text is used often -> offer one level back."""
+    """Levels 3-4: the Easy-to-Read text is used often -> one level back, at the next visit on a new day."""
     fading = load_config().fading
     sup = support(session, section_id)
     visits = session.exec(
@@ -163,15 +195,15 @@ def check_easy_use(session: Session, section_id: int) -> SectionSupport:
         .order_by(Visit.created_at)
     ).all()
     if sup.proposal_to is None and easy_text_proposal(sup.level, [v.used_easy for v in visits], fading):
-        _propose(sup, sup.level - 1, "easy_use")
+        _set_pending(sup, -1, "easy_use")
         session.add(sup)
     return sup
 
 
 def propose_known_concepts(session: Session, section: Section, course_id: int) -> None:
-    """New section whose concepts the student already knows (from earlier chapters):
-    OFFER less support, never apply it. Offered level = the lowest of the highest levels
-    at which each concept was practised (at least one step up)."""
+    """New section whose concepts the student already knows (from earlier chapters): one step,
+    1 -> 2, never a jump. The evidence is from earlier days, so it applies at the first visit.
+    After that, the usual rules move the level on as the student manages in this section."""
     cfg = load_config().bkt
     concepts = section_concepts(section)
     if not concepts:
@@ -179,12 +211,10 @@ def propose_known_concepts(session: Session, section: Section, course_id: int) -
     rows = [mastery(session, course_id, c, create=False) for c in concepts]
     if not all(r is not None and r.p_known > cfg.up_threshold for r in rows):
         return
-    reached = []
-    for c in concepts:
-        levels = session.exec(select(Attempt.level).where(Attempt.course_id == course_id, Attempt.concept == c)).all()
-        reached.append(max(levels, default=1))
     sup = support(session, section.id)
-    _propose(sup, max(2, min(reached)), "known_start")
+    if sup.level != MIN_LEVEL:
+        return
+    _set_pending(sup, +1, "known_start", since=max(r.updated_at for r in rows))
     session.add(sup)
 
 
@@ -204,16 +234,18 @@ def concept_out(row: ConceptMastery) -> ConceptOut:
     return ConceptOut(concept=row.concept, label_key=key, label=bkt.LABELS[key])
 
 
-def set_level(session: Session, section_id: int, level: int, reason: str) -> list[MilestoneOut]:
+def set_level(session: Session, section_id: int, level: int, reason: str,
+              now: datetime | None = None) -> list[MilestoneOut]:
+    """Internal only (automatic changes, demo preview, seed). The student never chooses a level."""
     sup = support(session, section_id)
     level = max(MIN_LEVEL, min(MAX_LEVEL, level))
-    if reason == "proposal" and sup.proposal_reason:
-        reason = sup.proposal_reason
+    now = now or datetime.now()
     if level != sup.level:
-        session.add(LevelChange(section_id=section_id, from_level=sup.level, to_level=level, reason=reason))
+        session.add(LevelChange(section_id=section_id, from_level=sup.level, to_level=level, reason=reason,
+                                created_at=now))
     sup.level = level
-    sup.proposal_to = sup.proposal_reason = None
-    sup.window_start = datetime.now()
+    _clear_pending(sup)
+    sup.window_start = now
     session.add(sup)
     new = []
     if level >= 3:
@@ -221,19 +253,6 @@ def set_level(session: Session, section_id: int, level: int, reason: str) -> lis
     if level == 4:
         new += award(session, "first_level4", section_id)
     return new
-
-
-def decline_proposal(session: Session, section_id: int) -> SectionSupport:
-    sup = support(session, section_id)
-    if sup.proposal_to is not None:
-        session.add(LevelChange(
-            section_id=section_id, from_level=sup.level, to_level=sup.proposal_to,
-            reason=sup.proposal_reason or "", accepted=False,
-        ))
-    sup.proposal_to = sup.proposal_reason = None
-    sup.window_start = datetime.now()
-    session.add(sup)
-    return sup
 
 
 # --- milestones ---------------------------------------------------------------

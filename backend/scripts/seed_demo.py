@@ -2,11 +2,13 @@
 
 Story (support level per SECTION):
 - Statistics, chapters 1-2 (simulated): help per question falls from ~2.8 to ~0.4 and
-  sections climb 1 -> 2 -> 3, every change accepted by the student.
+  sections climb 1 -> 2 -> 3, by themselves, one step at a time.
+- 1.1 has a change waiting from yesterday (2 -> 3): opening it shows the automatic change
+  with its explanation («Σήμερα ξεκινάς από το πρωτότυπο, γιατί...»).
 - Chapter 2 already covered two topics that come back in the demo PDF (chapter 3):
   "Σημειακή εκτίμηση και δειγματοληπτικό σφάλμα" and "Η έννοια του διαστήματος εμπιστοσύνης".
-  Knowledge tracing (BKT) knows those concepts, so after the live upload 3.1 and 3.2 get a
-  PROPOSAL ("you already know these concepts"), 3.3 and 3.4 start at level 1.
+  Knowledge tracing (BKT) knows those concepts, so after the live upload 3.1 and 3.2 start
+  one step up (1 -> 2, explained at the first visit); 3.3 and 3.4 start at level 1.
   So the presentation can show both kinds of help.
 - A second course stays at level 1.
 
@@ -118,6 +120,10 @@ def trace_knowledge(session: Session) -> None:
     session.flush()
     for attempt in session.exec(select(Attempt).order_by(Attempt.finished_at)):
         service.record_evidence(session, attempt)
+        session.flush()
+        row = service.mastery(session, attempt.course_id, attempt.concept, create=False) if attempt.concept else None
+        if row is not None:
+            row.updated_at = attempt.finished_at  # when it was learnt in the story, not when the seed ran
     for row in session.exec(select(ConceptMastery)):
         row.simulated = True
         session.add(row)
@@ -189,11 +195,14 @@ def seed(session: Session, fresh_start: bool = False) -> None:
     for number, days_ago, from_level, to_level in STATISTICS_LEVELS:
         section = stats_sections[number]
         session.add(LevelChange(section_id=section.id, from_level=from_level, to_level=to_level,
-                                reason="fading_up", created_at=at(days_ago, 21), simulated=True))
+                                reason="bkt_up", created_at=at(days_ago, 21), simulated=True))
         support = session.get(SectionSupport, section.id)
         support.level = to_level
         support.window_start = at(days_ago, 21)
         session.add(support)
+    waiting = session.get(SectionSupport, stats_sections["1.1"].id)  # shown at the next visit, with its reason
+    waiting.proposal_to, waiting.proposal_reason, waiting.pending_since = 3, "bkt_up", at(1, 18)
+    session.add(waiting)
     session.add(Milestone(key="first_level3", section_id=stats_sections["2.1"].id, seen=True,
                           created_at=at(4, 21), simulated=True))
     session.add(StrategyNote(course_id=stats.id, choice="example", created_at=at(1, 18)))

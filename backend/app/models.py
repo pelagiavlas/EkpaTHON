@@ -56,13 +56,18 @@ class Section(SQLModel, table=True):
 
 
 class SectionSupport(SQLModel, table=True):
-    """Support level of one section. Every section starts at level 1."""
+    """Support level of one section. Every section starts at level 1.
+
+    The level follows the student's data only (knowledge tracing, hints, Easy-to-Read use):
+    a PENDING change of one step is applied by itself at the start of the next visit on a new day.
+    """
 
     section_id: int = Field(foreign_key="section.id", primary_key=True)
     level: int = 1
-    proposal_to: int | None = None  # a level waiting for the student's yes/no
-    proposal_reason: str | None = None  # fading_up | fading_down | easy_use | same_topic
-    # Only answers and visits after the last decision count for new proposals.
+    proposal_to: int | None = None  # the pending level (one step from `level`)
+    proposal_reason: str | None = None  # bkt_up | bkt_down | rules_up | rules_down | hints_down | easy_use | known_start
+    pending_since: datetime | None = None  # when the evidence for the pending change was there
+    # Only answers and visits after the last change count for a new pending change.
     window_start: datetime = Field(default_factory=datetime.now)
 
 
@@ -141,8 +146,8 @@ class LevelChange(SQLModel, table=True):
     section_id: int = Field(foreign_key="section.id", index=True)
     from_level: int
     to_level: int
-    reason: str  # fading_up | fading_down | easy_use | same_topic | manual
-    accepted: bool = True  # False = the student said "not now"
+    reason: str  # bkt_up | bkt_down | rules_up | rules_down | hints_down | easy_use | known_start | demo
+    accepted: bool = True  # older databases: False = the student said "not now" (no longer asked)
     created_at: datetime = Field(default_factory=datetime.now)
     simulated: bool = False
 

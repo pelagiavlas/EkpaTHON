@@ -34,7 +34,9 @@ class MilestoneOut(BaseModel):
     created_at: datetime
 
 
-class ProposalOut(BaseModel):
+class ChangeOut(BaseModel):
+    """An automatic change of the support level, explained in plain words (shown on the day it happened)."""
+
     reason: str
     from_level: int
     to_level: int
@@ -45,13 +47,16 @@ class SupportOut(BaseModel):
     section_id: int
     level: int
     level_name: str
-    proposal: ProposalOut | None
+    change: ChangeOut | None = None
     new_milestones: list[MilestoneOut] = []
 
 
 class LevelIn(BaseModel):
+    """Internal: the student never chooses a level. "manual" is refused; "demo" works only in demo mode
+    (the presentation and the browser checks)."""
+
     level: int = Field(ge=1, le=4)
-    reason: Literal["proposal", "manual"] = "manual"
+    reason: Literal["manual", "demo"] = "manual"
 
 
 # --- courses and chapters -------------------------------------------------
@@ -66,7 +71,6 @@ class CourseOut(BaseModel):
     name: str
     icon: str
     chapters: int
-    proposals: int  # sections with a proposal waiting for an answer
     from_eclass: bool = False
     teaching: str | None = None  # "Στο μάθημα: 3.4 ... (εβδομάδα 9)"
     studied: int = 0  # sections with material the student has opened or answered
@@ -81,7 +85,6 @@ class SectionSummary(BaseModel):
     title: str
     level: int
     level_name: str
-    has_proposal: bool
 
 
 class DocumentOut(BaseModel):
@@ -207,7 +210,6 @@ class AnswerOut(BaseModel):
     message: str
     key_point: str | None  # only after the student has tried
     done: bool
-    proposal: ProposalOut | None = None
     new_milestones: list[MilestoneOut] = []
 
 

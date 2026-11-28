@@ -11,7 +11,8 @@ accessibility settings (font, spacing, contrast, voice, motion):
   4 Αυτονομία          - the original without additions; the student writes the key points
                          or an own question; help only on request
 
-The rules only PROPOSE a change. The student decides.
+The student never chooses a level. The rules decide a PENDING change of one step, which is
+applied by itself at the start of the next visit on a new day and explained in plain words.
 """
 
 from dataclasses import dataclass
@@ -78,11 +79,26 @@ def easy_text_proposal(level: int, visits_used_easy: list[bool], cfg: FadingConf
     return len(recent) == cfg.easy_window and sum(recent) >= cfg.easy_down
 
 
-PROPOSAL_MESSAGES = {
-    "fading_up": "Σε αυτή την ενότητα τα καταφέρνεις όλο και πιο πολύ χωρίς βοήθεια. Θες να δοκιμάσεις με λιγότερη υποστήριξη;",
-    "fading_down": "Αυτή η ενότητα θέλει τώρα λίγο περισσότερη βοήθεια. Θες περισσότερη υποστήριξη;",
-    "easy_use": "Φαίνεται ότι σε βοηθά το Εύκολο κείμενο. Θες να το βλέπεις από την αρχή;",
-    "known_up": "Τις έννοιες αυτής της ενότητας φαίνεται ότι τις ξέρεις. Θες να δοκιμάσεις με λιγότερη υποστήριξη;",
-    "concept_down": "Μια έννοια αυτής της ενότητας θέλει λίγη ακόμα δουλειά. Θες περισσότερη υποστήριξη;",
-    "known_start": "Ξέρεις ήδη τις έννοιες αυτής της ενότητας από προηγούμενα κεφάλαια. Θες να ξεκινήσεις με λιγότερη υποστήριξη;",
+# What the student reads on the day of an automatic change: what changed and why, never a grade.
+UP_MESSAGES = {
+    2: "Σήμερα το Εύκολο κείμενο έχει μεγαλύτερα κομμάτια, γιατί την προηγούμενη φορά τα κατάφερες με λίγη βοήθεια. "
+       "Η «Βοήθεια» είναι πάντα εδώ.",
+    3: "Σήμερα ξεκινάς από το πρωτότυπο, γιατί την προηγούμενη φορά τα κατάφερες σχεδόν χωρίς βοήθεια. "
+       "Αν το χρειαστείς, το Εύκολο κείμενο είναι εδώ.",
+    4: "Σήμερα διαβάζεις το πρωτότυπο χωρίς προσθήκες, γιατί την προηγούμενη φορά βρήκες τις απαντήσεις μέσα στο κείμενο. "
+       "Το Εύκολο κείμενο και η «Βοήθεια» είναι πάντα εδώ.",
 }
+KNOWN_START_MESSAGE = ("Σήμερα το Εύκολο κείμενο έχει μεγαλύτερα κομμάτια, γιατί τις έννοιες αυτής της ενότητας "
+                       "τις έχεις συναντήσει σε προηγούμενο κεφάλαιο. Η «Βοήθεια» είναι πάντα εδώ.")
+EASY_USE_MESSAGE = "Σήμερα το Εύκολο κείμενο είναι από την αρχή μπροστά σου, γιατί σε βοήθησε τις προηγούμενες φορές."
+DOWN_MESSAGE = "Σήμερα έχεις πάλι περισσότερη υποστήριξη, για να σου είναι πιο εύκολο."
+
+
+def change_message(reason: str, from_level: int, to_level: int) -> str:
+    if reason == "known_start":
+        return KNOWN_START_MESSAGE
+    if reason == "easy_use":
+        return EASY_USE_MESSAGE
+    if to_level > from_level:
+        return UP_MESSAGES[to_level]
+    return DOWN_MESSAGE

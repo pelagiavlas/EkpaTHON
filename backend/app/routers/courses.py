@@ -33,12 +33,7 @@ def course_out(session: Session, course: Course, today: date | None = None) -> C
     docs = session.exec(
         select(Document.id).where(Document.course_id == course.id, Document.simulated == False)  # noqa: E712
     ).all()
-    waiting = session.exec(
-        select(SectionSupport).join(Section, Section.id == SectionSupport.section_id)
-        .join(Document, Document.id == Section.document_id)
-        .where(Document.course_id == course.id, SectionSupport.proposal_to != None)  # noqa: E711
-    ).all()
-    out = CourseOut(id=course.id, name=course.name, icon=course.icon, chapters=len(docs), proposals=len(waiting),
+    out = CourseOut(id=course.id, name=course.name, icon=course.icon, chapters=len(docs),
                     from_eclass=course.ekpa_id is not None)
     if course.ekpa_id:
         from app.ekpa import service as ekpa
@@ -61,7 +56,6 @@ def document_out(session: Session, doc: Document) -> DocumentOut:
         sup = service.support(session, s.id)
         summaries.append(SectionSummary(
             id=s.id, number=s.number, title=s.title, level=sup.level, level_name=LEVEL_NAMES[sup.level],
-            has_proposal=service.proposal_out(sup) is not None,
         ))
     concepts = [c for s in session.exec(select(Section).where(Section.document_id == doc.id)) for c in service.section_concepts(s)]
     known, total = service.concept_summary(session, doc.course_id, concepts)
@@ -156,7 +150,7 @@ def import_pdf(session: Session, course: Course, data: bytes, filename: str, *, 
                source: str = "upload", ekpa_id: str | None = None, added_at: datetime | None = None) -> Document:
     """PDF -> sections -> concepts. Used for uploads and for documents that come from eClass.
     Every new section starts at level 1, no placement question. A section whose concepts the
-    student already knows gets a PROPOSAL, never a silent change. Raises PdfError."""
+    student already knows gets a pending change to level 2 (explained when it is applied). Raises PdfError."""
     sections = pdf_to_sections(data)
     if not sections:
         raise PdfError("Δεν βρέθηκε κείμενο σε αυτό το PDF. Θες να δοκιμάσεις άλλο;")
