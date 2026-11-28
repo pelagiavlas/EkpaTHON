@@ -36,6 +36,7 @@ def demo_mode() -> bool:
 STRATEGY_LABELS = {"listen": "Να ακούσεις το κείμενο", "image": "Να δεις την εικόνα", "example": "Το παράδειγμα"}
 LEVEL1_STEP3 = "Κοίτα ξανά τις δύο επιλογές. Διάβασέ τες ή άκουσέ τες μία-μία."
 FALL_BACK = "Τώρα με εξήγηση."
+AFTER_KEY_POINT = "Είδες ήδη το βασικό σημείο. Πες μας αν η απάντησή σου ήταν κοντά."
 NO_HELP_IN_EXAM = "Στην εξάσκηση δεν υπάρχει βοήθεια. Γράψε ό,τι θυμάσαι. Μετά βλέπεις το βασικό σημείο."
 TERM = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
 
@@ -225,6 +226,12 @@ def start_attempt(question_id: int, exam: bool = False, session: Session = Depen
     return AttemptOut(attempt_id=attempt.id, new_milestones=milestones)
 
 
+def _before_key_point(attempt: Attempt) -> None:
+    """Once the key point (the answer) is shown, only the self-check can finish the attempt."""
+    if attempt.awaiting_self_check:
+        raise HTTPException(409, AFTER_KEY_POINT)
+
+
 def _open_attempt(session: Session, attempt_id: int) -> tuple[Attempt, Question | None, QuestionContent | None]:
     attempt = get_or_404(session, Attempt, attempt_id, "Δεν βρέθηκε η προσπάθεια")
     if attempt.correct is not None:
@@ -290,6 +297,7 @@ def _search_hint(attempt: Attempt, content: QuestionContent, loc: Location | Non
 @router.post("/attempts/{attempt_id}/hint", response_model=HintOut)
 def next_hint(attempt_id: int, session: Session = Depends(get_session)):
     attempt, question, content = _open_attempt(session, attempt_id)
+    _before_key_point(attempt)
     if attempt.mode == "exam":
         raise HTTPException(409, NO_HELP_IN_EXAM)
     if content is None:
@@ -316,6 +324,7 @@ def pick_sentence(attempt_id: int, body: PickIn, session: Session = Depends(get_
     """Level 3-4 step γ: the student taps the sentence they think answers the question.
     The right sentence is checked here, it is never sent to the browser."""
     attempt, question, content = _open_attempt(session, attempt_id)
+    _before_key_point(attempt)
     if content is None or attempt.search_steps < 3 or attempt.fell_back or attempt.found_sentence:
         raise HTTPException(409, "Πάτησε πρώτα «Βοήθεια» για να ψάξεις την πρόταση.")
     loc = _location(session, attempt, content)
@@ -364,6 +373,7 @@ def _finish(session: Session, attempt: Attempt, correct: bool) -> tuple:
 @router.post("/attempts/{attempt_id}/answer", response_model=AnswerOut)
 def answer(attempt_id: int, body: AnswerIn, session: Session = Depends(get_session)):
     attempt, question, content = _open_attempt(session, attempt_id)
+    _before_key_point(attempt)
     if content is None:
         raise HTTPException(409, "Εδώ δεν υπάρχει ερώτηση για απάντηση.")
 

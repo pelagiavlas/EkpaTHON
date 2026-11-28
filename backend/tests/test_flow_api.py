@@ -363,6 +363,23 @@ def test_self_checked_answers_do_not_update_bkt(setup, engine):
     assert row is None or row.observations == 0
 
 
+def test_after_the_key_point_is_shown_only_the_self_check_is_accepted(setup):
+    """The self-check step shows the key point (the answer). From then on the student can
+    only say if their answer was close: no new answer, hint or sentence pick."""
+    client, _, _, sections = setup
+    set_level(client, sections["3.4"], 3)
+    _, _, attempt = start(client, sections["3.4"], 0)
+    shown = client.post(f"/api/attempts/{attempt}/answer", json={"text": "δεν είμαι σίγουρος"}).json()
+    assert shown["outcome"] == "self_check" and shown["key_point"]
+
+    assert client.post(f"/api/attempts/{attempt}/answer", json={"text": "μικραίνει"}).status_code == 409
+    assert client.post(f"/api/attempts/{attempt}/hint").status_code == 409
+    assert client.post(f"/api/attempts/{attempt}/pick", json={"sentence": 0}).status_code == 409
+
+    done = client.post(f"/api/attempts/{attempt}/self-check", json={"close": False})
+    assert done.status_code == 200 and done.json()["done"] is True
+
+
 def test_bkt_proposes_less_support_when_every_concept_is_known(setup):
     client, _, _, sections = setup
     set_level(client, sections["3.4"], 3)

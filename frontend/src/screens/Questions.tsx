@@ -253,6 +253,8 @@ function OneQuestion(props: {
   const twoChoices = explainHints.find((h) => h.step === 3)?.choices ?? [];
   const options: Option[] = question.mode === "choice" && twoChoices.length ? twoChoices : question.options;
   const finished = result?.done === true;
+  // The key point is on screen: only «Ναι, είναι κοντά» / «Όχι ακόμα» can finish the question.
+  const selfChecking = result?.outcome === "self_check";
   const searching = level >= 3 && !fellBack;
 
   const ask = async () => {
@@ -287,7 +289,7 @@ function OneQuestion(props: {
   };
 
   const send = async (body: { option_id?: number; text?: string }) => {
-    if (!attemptId || finished) return;
+    if (!attemptId || finished || selfChecking) return;
     try {
       const r = await api.post<AnswerResult>(`/attempts/${attemptId}/answer`, body);
       if (r.outcome === "try_again" && body.option_id !== undefined) setTried((t) => [...t, body.option_id!]);
@@ -331,7 +333,7 @@ function OneQuestion(props: {
   };
 
   const showChoices = question.mode === "choice" || twoChoices.length > 0;
-  const picking = lastSearch?.step === 3 && !fellBack && lastSearch.paragraph !== null;
+  const picking = lastSearch?.step === 3 && !fellBack && lastSearch.paragraph !== null && !selfChecking;
 
   return (
     <Screen title={`Ερώτηση ${number} από ${total}`} back={back} listen={listen} autoRead={settings.autoRead}>
@@ -346,7 +348,8 @@ function OneQuestion(props: {
             const wasTried = tried.includes(o.id);
             return (
               <button key={o.id} type="button" className={`btn btn-option ${wasTried ? "is-tried" : ""}`}
-                aria-disabled={finished || wasTried} onClick={() => !wasTried && send({ option_id: o.id })}>
+                aria-disabled={finished || wasTried || selfChecking}
+                onClick={() => !wasTried && !selfChecking && send({ option_id: o.id })}>
                 {o.image && <img src={`/pictos/${o.image}.svg`} alt="" className="option-picto" />}
                 <span>{o.text}</span>
                 {wasTried && <span className="tried-note">Το δοκίμασες</span>}
@@ -445,7 +448,7 @@ function OneQuestion(props: {
             <ChevronRight aria-hidden="true" />
             {number < total ? "Επόμενη ερώτηση" : "Συνέχεια"}
           </button>
-        ) : (
+        ) : selfChecking ? null : (
           <>
             <button type="button" className="btn btn-help" onClick={ask} aria-disabled={!attemptId} aria-describedby="help-note">
               <HandHelping aria-hidden="true" />
