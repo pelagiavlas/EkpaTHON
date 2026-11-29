@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChartColumn, MessageCircle, Settings as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ChartColumn, MessageCircle, Cog as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
 import { useSpeech, type SpeechPart } from "../speech";
 import { usePlace } from "../place";
 
