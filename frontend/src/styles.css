@@ -1935,3 +1935,47 @@ details[open] > summary.btn::before {
   0%, 50%, 100% { opacity: 1; }
   25%, 75% { opacity: 0.25; }
 }
+
+/* ---- the logo (docs/ui-redesign.md chapter 8) ----
+   Colour on a white rounded square in every theme; monochrome in high contrast and forced colors. */
+.logo-line {
+  fill: #322c58;
+}
+.logo-fill {
+  fill: #fefefe;
+}
+.logo-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0.6rem;
+  background: #fefefe;
+  border-radius: var(--radius-card);
+}
+.logo-card .logo {
+  width: 4.5rem;
+  height: auto;
+}
+.high-contrast .logo-card {
+  background: var(--bg);
+  border: 2px solid var(--border);
+}
+.high-contrast .logo-line {
+  fill: #fefefe;
+}
+.high-contrast .logo-fill {
+  fill: #000;
+}
+@media (forced-colors: active) {
+  .logo-card {
+    background: Canvas;
+    border: 2px solid CanvasText;
+  }
+  .logo-line {
+    fill: CanvasText;
+  }
+  .logo-fill {
+    fill: Canvas;
+  }
+}

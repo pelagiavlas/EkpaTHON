@@ -67,3 +67,19 @@ describe("«Σήμερα» waves once a day", () => {
     expect(dailyGreeting(new Date(2026, 10, 30, 9))).toBe("wave");
   });
 });
+
+describe("the logo (chapter 8)", () => {
+  it("is inline, hidden from screen readers, without the hidden bordeaux; lines and fills have their own class", async () => {
+    const { render } = await import("@testing-library/react");
+    const { Logo } = await import("./components/Logo");
+    const { container } = render(<Logo />);
+    const svg = container.querySelector("svg")!;
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    expect(svg.getAttribute("focusable")).toBe("false");
+    expect(svg.innerHTML).not.toMatch(/a53168/i);
+    expect(svg.querySelector("style")).toBeNull();
+    const paths = [...svg.querySelectorAll("path")];
+    expect(paths.length).toBe(18);
+    expect(paths.every((p) => p.classList.contains("logo-line") || p.classList.contains("logo-fill"))).toBe(true);
+  });
+});

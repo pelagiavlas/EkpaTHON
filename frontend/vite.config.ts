@@ -15,8 +15,8 @@ export default defineConfig({
         lang: "el",
         start_url: "/",
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#0a3d8f",
+        background_color: "#fefefe",
+        theme_color: "#322c58",
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
       },
       // The fonts (woff2) are cached with the app, so they work offline.
