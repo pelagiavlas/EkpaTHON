@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChartColumn, MessageCircle, Settings as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ChartColumn, Check, MessageCircle, Cog as SettingsIcon, Square, Sun, Volume2, type LucideIcon } from "lucide-react";
 import { useSpeech, type SpeechPart } from "../speech";
 import { usePlace } from "../place";
 
@@ -71,31 +71,72 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
         {place && <p className="step-count place">Ενότητα {place}</p>}
         {children}
       </main>
-      {!hideNav && (
-        <nav className="bottomnav" aria-label="Κύριο μενού">
-          <NavLink to="/" end>
-            <Sun aria-hidden="true" />
-            <span>Σήμερα</span>
-          </NavLink>
-          <Link to="/courses" aria-current={inCourses ? "page" : undefined}>
-            <BookOpen aria-hidden="true" />
-            <span>Μαθήματα</span>
-          </Link>
-          <NavLink to="/progress">
-            <ChartColumn aria-hidden="true" />
-            <span>Πρόοδος</span>
-          </NavLink>
-          <NavLink to="/settings">
-            <SettingsIcon aria-hidden="true" />
-            <span>Ρυθμίσεις</span>
-          </NavLink>
-          {/* Help from a person: in the same place on every screen (WCAG 3.2.6). */}
-          <NavLink to="/help">
-            <MessageCircle aria-hidden="true" />
-            <span>Μίλα με κάποιον</span>
-          </NavLink>
-        </nav>
-      )}
+      {!hideNav && <BottomNav inCourses={inCourses} />}
     </>
+  );
+}
+
+const MENU: { to: string; word: string; icon: LucideIcon; end?: boolean }[] = [
+  { to: "/", word: "Σήμερα", icon: Sun, end: true },
+  { to: "/courses", word: "Μαθήματα", icon: BookOpen },
+  { to: "/progress", word: "Πρόοδος", icon: ChartColumn },
+  { to: "/settings", word: "Ρυθμίσεις", icon: SettingsIcon },
+  // Help from a person: in the same place on every screen (WCAG 3.2.6).
+  { to: "/help", word: "Μίλα με κάποιον", icon: MessageCircle },
+];
+
+/** Below this width (in letters of the menu itself) the words do not fit side by side:
+ *  the menu becomes a list at the end of the page (ui-redesign 6.1). The same numbers as the
+ *  container queries in styles.css. */
+const BAR_MIN_EM = 20;
+const FLOATING_MIN_EM = 40;
+
+/** Mirrors the container query: when the menu is a list it stops being fixed, so the page needs to know. */
+function useMenuAsList() {
+  const nav = useRef<HTMLElement>(null);
+  const [asList, setAsList] = useState(false);
+  useEffect(() => {
+    const el = nav.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => {
+      const em = el.getBoundingClientRect().width / parseFloat(getComputedStyle(el).fontSize);
+      setAsList(em <= (window.innerWidth >= 900 ? FLOATING_MIN_EM : BAR_MIN_EM));
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle("nav-as-list", asList);
+    return () => document.documentElement.classList.remove("nav-as-list");
+  }, [asList]);
+  return { nav, asList };
+}
+
+function BottomNav({ inCourses }: { inCourses: boolean }) {
+  const { nav, asList } = useMenuAsList();
+  return (
+    <nav ref={nav} className={`bottomnav ${asList ? "is-list" : ""}`} aria-label="Κύριο μενού">
+      <ul className="bottomnav-list">
+        {MENU.map(({ to, word, icon: Icon, end }) => {
+          const inside = (
+            <>
+              <span className="nav-pill">
+                <Icon aria-hidden="true" className="nav-icon" />
+                <Check aria-hidden="true" className="nav-check" />
+              </span>
+              <span className={`nav-word ${word.includes(" ") ? "nav-word-two" : ""}`}>{word}</span>
+            </>
+          );
+          return (
+            <li key={to}>
+              {to === "/courses"
+                ? <Link to={to} aria-current={inCourses ? "page" : undefined}>{inside}</Link>
+                : <NavLink to={to} end={end}>{inside}</NavLink>}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

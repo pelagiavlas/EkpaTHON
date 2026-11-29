@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, ChartColumn, ChevronRight, CircleCheck, CircleHelp, Footprints, HandHelping, Image as ImageIcon,
+  BookOpen, ChartColumn, ChevronRight, CircleCheck, CircleHelp, Footprints, Image as ImageIcon,
   Lightbulb, ListChecks, MapPin, PenLine, Save, Send, Users, Volume2, X,
 } from "lucide-react";
 import { api, errorText } from "../api";
@@ -476,7 +476,7 @@ function OneQuestion(props: {
           </button>
         ) : selfChecking || !helpOffered || noHintsLeft ? null : (
           <button type="button" className="btn btn-help" onClick={ask} aria-disabled={!attemptId}>
-            <HandHelping aria-hidden="true" />
+            <Users aria-hidden="true" />
             Πάμε να το δούμε μαζί
           </button>
         )}

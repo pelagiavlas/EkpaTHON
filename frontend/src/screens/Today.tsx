@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Accessibility, ArrowUpDown, Bell, BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, Clock, FilePlus2, Footprints,
+  Accessibility, ArrowUpDown, Bell, BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, FilePlus2, Footprints,
   Info, ListChecks, MapPin, Sun, TrendingUp, X, type LucideIcon,
 } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { fullDate } from "../dates";
 import { Loading, Notice } from "../components/common";
-import { useClock, type Moment } from "../demo";
+import { useClock } from "../demo";
 import { useSettings } from "../settings";
 import type { AppNotification, ConfirmResult, Today } from "../types";
 import { useLoad } from "../useLoad";
-import { ToggleButton } from "../components/OptionGroup";
 
 
 /** "Σήμερα": the first screen. Cards always in the same order; a card without content is simply not shown.
@@ -36,7 +35,6 @@ export function TodayScreen() {
               <p><strong>Προσομοιωμένα δεδομένα eClass.</strong> Τα μαθήματα, το πρόγραμμα και τα έγγραφα είναι για την παρουσίαση.</p>
             </Notice>
           )}
-          {data.demo && <DemoClock value={clock.moment} onChange={clock.setMoment} />}
 
           <NextClassCard data={data} />
           <BeforeCard data={data} />
@@ -72,22 +70,6 @@ function Card({ id, icon: Icon, title, children }: { id: string; icon: LucideIco
       </h2>
       {children}
     </section>
-  );
-}
-
-function DemoClock({ value, onChange }: { value: Moment; onChange: (m: Moment) => void }) {
-  return (
-    <div className="panel preview-panel">
-      <p className="with-icon"><Clock aria-hidden="true" /><strong>Ώρα για την παρουσίαση</strong></p>
-      <div className="toggle" role="group" aria-label="Ώρα για την παρουσίαση">
-        <ToggleButton pressed={value === "before"} onClick={() => onChange("before")}>
-          Πριν το μάθημα (09:30)
-        </ToggleButton>
-        <ToggleButton pressed={value === "after"} onClick={() => onChange("after")}>
-          Μετά το μάθημα (13:00)
-        </ToggleButton>
-      </div>
-    </div>
   );
 }
 

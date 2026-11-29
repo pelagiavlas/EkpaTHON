@@ -227,8 +227,8 @@ async function run(theme, device) {
   await api("/settings", "PUT", chosen);
 
   // "Σήμερα" with the demo clock: before the 11:00 class, then after it.
-  await go("/?demo=1", "today-before");
-  await page.getByRole("button", { name: "Μετά το μάθημα (13:00)" }).click();
+  await go("/?demo=1&moment=before", "today-before");
+  await page.goto(`${BASE}/?demo=1&moment=after`);
   await settle(page, "after-click");
   await check(page, "today-after", theme, device);
   const confirmYes = page.getByRole("button", { name: "Ναι", exact: true });
@@ -732,7 +732,104 @@ async function layout() {
   await api("/settings", "PUT", settings);
 }
 
-const LAYOUT_ONLY = process.env.A11Y_LAYOUT_ONLY === "1";
+// --- The new UI (docs/ui-redesign.md): every route, 320/390/1280px, letters 1× and 2× ------------
+// No sideways scroll, at most one main button, no motion after 5 seconds, the mascot whole in its circle.
+
+async function everyRoute() {
+  const courses = await api("/courses");
+  const course = courses[0];
+  const chapter = (await api(`/courses/${course.id}/documents`))[0];
+  const sections = chapter.sections;
+  const study = sections.find((s) => s.number) ?? sections[0];
+  const autonomous = sections[sections.length - 1];
+  await setLevel(study.id, 1);
+  await setLevel(autonomous.id, 4);
+  const helper = await api("/supporters", "POST", { name: "Έλεγχος σχεδίου" });
+  const threads = await api("/forum/threads");
+  const paths = [
+    "/", "/?demo=1", "/courses", "/courses/new", "/courses/remove", `/courses/${course.id}`, `/courses/${course.id}/upload`,
+    `/courses/${course.id}/delete`, `/chapters/${chapter.id}`, `/sections/${study.id}`, `/sections/${study.id}/level`,
+    `/sections/${study.id}/questions`, `/sections/${autonomous.id}/questions`, `/sections/${autonomous.id}/exam`,
+    "/help", "/setup-together", "/notifications", "/forum", `/forum/new?section=${study.id}`,
+    ...(threads.length ? [`/forum/${threads[0].id}`] : []),
+    "/progress", `/progress/${course.id}`, "/settings", "/settings/text", "/settings/colors", "/settings/sound",
+    "/settings/voice", "/settings/motion", "/settings/supporter", "/accessibility", `/shared/${helper.token}`,
+    `/shared/${helper.token}/progress/${course.id}`, `/shared/${helper.token}/review`, `/shared/${helper.token}/forum`, "/nothing-here",
+  ];
+  return { paths, helper, study };
+}
+
+async function redesign() {
+  const settings = await api("/settings");
+  const { paths, helper, study } = await everyRoute();
+  const browser = await chromium.launch();
+  for (const [width, scale] of [[320, 1], [390, 1], [1280, 1], [320, 2], [390, 2], [1280, 2]]) {
+    await api("/settings", "PUT", { ...settings, fontScale: scale, lineSpacing: scale > 1 ? 2.4 : 1.6, autoRead: false, onboarded: true, reducedMotion: false });
+    const page = await (await greekVoice(await browser.newContext({ viewport: { width, height: 800 }, locale: "el-GR" }))).newPage();
+    for (const path of paths) {
+      const at = `[${width}px/${scale}×] ${path}`;
+      await page.goto(`${BASE}${path}`);
+      await page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 15000 }).catch(() => undefined);
+      await settle(page, path);
+      const look = await page.evaluate(() => ({
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+        primaries: [...document.querySelectorAll(".btn-primary")].filter((b) => b.offsetParent !== null).length,
+        // Menu words never break in the middle (only «Μίλα με κάποιον» may take two lines, at the space).
+        broken: [...document.querySelectorAll(".nav-word:not(.nav-word-two)")]
+          .filter((w) => w.getBoundingClientRect().height > parseFloat(getComputedStyle(w).lineHeight) * 1.5).map((w) => w.textContent),
+      }));
+      if (look.sideways > 1) problems.push(`${at}: οριζόντιο scroll ${look.sideways}px`);
+      if (look.broken.length) problems.push(`${at}: λέξη του μενού σπάει: ${look.broken.join(", ")}`);
+      if (look.primaries > 1) problems.push(`${at}: ${look.primaries} κύρια κουμπιά (.btn-primary)`);
+      if (width === 390) {
+        // Motion: once, under 5 seconds (WCAG 2.2.2); the mascot never leaves its circle.
+        const outside = [];
+        for (let i = 0; i < 6; i++) {
+          outside.push(...(await page.evaluate(() => [...document.querySelectorAll(".mascot-disc")].flatMap((disc) => {
+            const d = disc.getBoundingClientRect();
+            const m = disc.querySelector(".sb-mascot")?.getBoundingClientRect();
+            if (!m) return ["χωρίς μασκότ"];
+            const r = d.width / 2, cx = d.left + r, cy = d.top + d.height / 2;
+            const corners = [[m.left, m.top], [m.right, m.top], [m.left, m.bottom], [m.right, m.bottom]];
+            return corners.some(([x, y]) => Math.hypot(x - cx, y - cy) > r + 1) ? ["έξω από τον κύκλο"] : [];
+          }))));
+          await page.waitForTimeout(900);
+        }
+        if (outside.length) problems.push(`${at}: η μασκότ ${[...new Set(outside)].join(", ")}`);
+        const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
+        if (running) problems.push(`${at}: ${running} κινήσεις τρέχουν ακόμα μετά από 5 δευτερόλεπτα`);
+      }
+    }
+    // The two dialogs are screens too.
+    for (const [button, name] of [["Χρειάζομαι διάλειμμα!", "break"], ["Σταματάω για σήμερα", "stop"]]) {
+      await page.goto(`${BASE}/sections/${study.id}`);
+      try {
+        await page.getByRole("button", { name: button }).click({ timeout: 8000 });
+        await page.locator("dialog[open]").waitFor({ timeout: 8000 });
+      } catch {
+        problems.push(`[${width}px/${scale}×] «${button}»: δεν πατιέται (το κρύβει κάτι, π.χ. το κάτω μενού)`);
+        continue;
+      }
+      await page.waitForTimeout(5200);
+      const look = await page.evaluate(() => ({
+        sideways: document.documentElement.scrollWidth - window.innerWidth,
+        primaries: [...document.querySelectorAll("dialog[open] .btn-primary")].length,
+        running: document.getAnimations().filter((a) => a.playState === "running").length,
+      }));
+      const at = `[${width}px/${scale}×] dialog ${name}`;
+      if (look.sideways > 1) problems.push(`${at}: οριζόντιο scroll ${look.sideways}px`);
+      if (look.primaries > 1) problems.push(`${at}: ${look.primaries} κύρια κουμπιά`);
+      if (look.running) problems.push(`${at}: κινήσεις μετά από 5 δευτερόλεπτα`);
+    }
+    await page.context().close();
+  }
+  await browser.close();
+  await api(`/supporters/${helper.id}`, "DELETE");
+  await api("/settings", "PUT", settings);
+}
+
+const REDESIGN_ONLY = process.env.A11Y_REDESIGN_ONLY === "1";
+const LAYOUT_ONLY = process.env.A11Y_LAYOUT_ONLY === "1" || REDESIGN_ONLY;
 if (!LAYOUT_ONLY) {
   // A11Y_THEMES=dark,soft runs only those themes.
   const themes = process.env.A11Y_THEMES?.split(",") ?? ["normal", "contrast", "soft", "dark"];
@@ -740,7 +837,8 @@ if (!LAYOUT_ONLY) {
     for (const device of ["phone", "laptop"]) await run(theme, device);
   }
 }
-await layout();
+if (!REDESIGN_ONLY) await layout();
+await redesign();
 
 let total = 0;
 for (const r of results) {
