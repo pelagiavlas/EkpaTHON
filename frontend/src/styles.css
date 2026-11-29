@@ -2,80 +2,93 @@
    Text colours are at least 7:1 against their background (WCAG AAA 1.4.6).
    Touch targets are at least 44x44 px. Settings arrive as CSS variables on <html>. */
 
+/* Colours from docs/ui-redesign.md chapter 3: only #322C58, #BDBEDD, #FEFEFE and their mixes.
+   Every text colour is at least 7:1 on its background, borders and focus at least 3:1, in all 4 themes.
+   There is no green, red or yellow: a state is always shown with a word and an icon. */
 :root {
   --font-scale: 1;
   --line-height: 1.6;
+  --radius-btn: 14px;
+  --radius-card: 20px;
+  --radius-box: 16px;
 
-  --bg: #ffffff;
-  --surface: #f3f5f9;
-  --text: #111418;
-  --muted: #3b4350;
-  --border: #4a5361;
-  --border-soft: #c9ced6;
-  --primary: #0a3d8f;
-  --primary-strong: #062a63;
-  --primary-ink: #ffffff;
-  --primary-soft: #e5edfb;
-  --success: #0b5a2a;
-  --success-bg: #e9f6ee;
-  --warm: #6b4500;
-  --warm-bg: #fff6e0;
-  --error: #8a1c12;
-  --error-bg: #fdecea;
-  --focus: #b34700;
-  --highlight: #fff0a8;
-  --tooltip-bg: #111418;
-  --tooltip-ink: #ffffff;
+  --bg: #fefefe;
+  --surface: #f0f0f7;
+  --text: #1f1b37;
+  --muted: #433e68;
+  --border: #67638b;
+  --border-soft: #bdbedd;
+  --primary: #322c58;
+  --primary-strong: #1f1b37;
+  --primary-ink: #fefefe;
+  --primary-soft: #e3e3f0;
+  --accent: #bdbedd;
+  --accent-text: #322c58;
+  --accent-soft: #eaebf4;
+  --success: #322c58;
+  --success-bg: #f0f0f7;
+  --warm: #322c58;
+  --warm-bg: #e3e3f0;
+  --error: #322c58;
+  --error-bg: #e3e3f0;
+  --focus: #322c58;
+  --highlight: #bdbedd;
+  --tooltip-bg: #1f1b37;
+  --tooltip-ink: #fefefe;
   color-scheme: light;
 }
 
-/* Colour themes the student chooses (WCAG 1.4.8). Every text colour is at least 7:1 on its
-   background, borders and focus at least 3:1. High contrast, below, wins over them. */
 :root[data-theme="soft"] {
-  --bg: #fbf6e9;
-  --surface: #f3ecd9;
-  --text: #1d1a14;
-  --muted: #453e32;
-  --border: #5b5345;
-  --border-soft: #cbc1a9;
-  --primary: #0b3a80;
-  --primary-strong: #072a5e;
-  --primary-ink: #ffffff;
-  --primary-soft: #e9e5dc;
-  --success: #0b5226;
-  --success-bg: #ecf1dc;
-  --warm: #5c3b00;
-  --warm-bg: #f8ebcc;
-  --error: #7f1a10;
-  --error-bg: #f9e3da;
-  --focus: #9a3c00;
-  --highlight: #fbe48a;
-  --tooltip-bg: #1d1a14;
-  --tooltip-ink: #ffffff;
+  --bg: #f4f4f9;
+  --surface: #e8e8f3;
+  --text: #1f1b37;
+  --muted: #403b65;
+  --border: #67638b;
+  --border-soft: #bdbedd;
+  --primary: #322c58;
+  --primary-strong: #1f1b37;
+  --primary-ink: #fefefe;
+  --primary-soft: #dedeee;
+  --accent: #bdbedd;
+  --accent-text: #322c58;
+  --accent-soft: #e3e3f0;
+  --success: #322c58;
+  --success-bg: #e8e8f3;
+  --warm: #322c58;
+  --warm-bg: #dedeee;
+  --error: #322c58;
+  --error-bg: #dedeee;
+  --focus: #322c58;
+  --highlight: #bdbedd;
+  --tooltip-bg: #1f1b37;
+  --tooltip-ink: #fefefe;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #1e1f22;
-  --surface: #2a2c30;
-  --text: #f2f2f2;
-  --muted: #d3d6db;
-  --border: #c4c8cf;
-  --border-soft: #5f636b;
-  --primary: #a8c8ff;
-  --primary-strong: #c9ddff;
-  --primary-ink: #111418;
-  --primary-soft: #28364c;
-  --success: #93e3aa;
-  --success-bg: #1f2d24;
-  --warm: #ffd583;
-  --warm-bg: #302a1c;
-  --error: #ffb4aa;
-  --error-bg: #3a2422;
-  --focus: #ffb36b;
-  --highlight: #4d4214;
-  --tooltip-bg: #f2f2f2;
-  --tooltip-ink: #111418;
+  --bg: #22202e;
+  --surface: #2d2b3b;
+  --text: #fefefe;
+  --muted: #e1e1ef;
+  --border: #c7c8e2;
+  --border-soft: #444056;
+  --primary: #bdbedd;
+  --primary-strong: #dadbec;
+  --primary-ink: #1f1b37;
+  --primary-soft: #302c4c;
+  --accent: #bdbedd;
+  --accent-text: #bdbedd;
+  --accent-soft: #302c4c;
+  --success: #bdbedd;
+  --success-bg: #2d2b3b;
+  --warm: #bdbedd;
+  --warm-bg: #302c4c;
+  --error: #bdbedd;
+  --error-bg: #302c4c;
+  --focus: #fefefe;
+  --highlight: #47426c;
+  --tooltip-bg: #fefefe;
+  --tooltip-ink: #1f1b37;
   color-scheme: dark;
 }
 
@@ -83,23 +96,26 @@
 :root.high-contrast[data-theme] {
   --bg: #000000;
   --surface: #000000;
-  --text: #ffffff;
-  --muted: #f0f0f0;
-  --border: #ffffff;
-  --border-soft: #8a8a8a;
-  --primary: #ffd400;
-  --primary-strong: #ffe766;
+  --text: #fefefe;
+  --muted: #fefefe;
+  --border: #fefefe;
+  --border-soft: #9392b5;
+  --primary: #bdbedd;
+  --primary-strong: #dadbec;
   --primary-ink: #000000;
-  --primary-soft: #1f1a00;
-  --success: #8cf5a6;
+  --primary-soft: #161428;
+  --accent: #bdbedd;
+  --accent-text: #bdbedd;
+  --accent-soft: #161428;
+  --success: #bdbedd;
   --success-bg: #000000;
-  --warm: #ffd400;
+  --warm: #bdbedd;
   --warm-bg: #000000;
-  --error: #ff9b8f;
+  --error: #fefefe;
   --error-bg: #000000;
-  --focus: #00e5ff;
-  --highlight: #3d3300;
-  --tooltip-bg: #ffffff;
+  --focus: #fefefe;
+  --highlight: #1e1a35;
+  --tooltip-bg: #fefefe;
   --tooltip-ink: #000000;
   color-scheme: dark;
 }
@@ -122,7 +138,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Noto Sans", "Segoe UI", Roboto, Arial, sans-serif;
   line-height: var(--line-height);
   letter-spacing: 0.01em;
   word-spacing: 0.05em;
@@ -134,15 +150,27 @@ h3 {
   line-height: 1.3;
   margin: 1.25rem 0 0.75rem;
 }
+h1,
+h2,
+h3,
+.card-big,
+.card-title {
+  font-family: Commissioner, "Noto Sans", sans-serif;
+}
+/* Titles that fit (chapter 5.7): the same as before at 390px 1×, smaller at 320px 2×, always
+   bigger than the text (em follows the student's letter size). */
 h1 {
-  font-size: 1.75rem;
+  font-size: max(1.15em, min(1.9em, 9vw));
+  font-weight: 800;
   margin-top: 0.5rem;
 }
 h2 {
-  font-size: 1.35rem;
+  font-size: max(1.05em, min(1.3em, 6.5vw));
+  font-weight: 700;
 }
 h3 {
   font-size: 1.15rem;
+  font-weight: 700;
 }
 p {
   margin: 0 0 0.85rem;
@@ -159,9 +187,11 @@ a {
   color: var(--primary);
 }
 
+/* A double ring that shows also on a purple button (chapter 4). */
 :focus-visible {
   outline: 4px solid var(--focus);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--bg);
 }
 
 .sr-only {
@@ -217,8 +247,7 @@ a {
 .main {
   max-width: 46rem;
   margin: 0 auto;
-  overflow-wrap: anywhere; /* a very long word (e.g. one the student asked) wraps instead of scrolling sideways */
-  padding: 0.5rem 1rem 7rem;
+  padding: 0.5rem min(1rem, 5vw) 7rem;
 }
 
 .bottomnav {
@@ -1372,8 +1401,9 @@ h3 > svg {
   hyphens: auto;
 }
 
-/* Reflow with large letters: grid columns never grow wider than the screen,
-   and very long words may break instead of pushing the page sideways. */
+/* ---- letters 2× (docs/ui-redesign.md chapter 5): nothing scrolls sideways at 320px ----
+   Grid and flex children may shrink below their longest word; a long word moves whole to the
+   next line and breaks only if it does not fit even alone; never a hyphen in the middle. */
 .cards,
 .section-levels,
 .concepts,
@@ -1382,15 +1412,38 @@ h3 > svg {
 .answer-options {
   grid-template-columns: minmax(0, 1fr);
 }
-.card-body,
-.card-title,
-.radio-card span,
-.concept-name,
-.section-name,
-h1,
-h2 {
-  overflow-wrap: anywhere;
-  hyphens: auto;
+html {
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+main *,
+nav *,
+fieldset,
+legend {
+  min-width: 0;
+}
+legend {
+  display: block;
+  width: 100%;
+}
+/* Icon over text when they do not fit side by side: the text takes at least 8em, else it wraps. */
+.card,
+.notice,
+.with-icon,
+.level-row,
+.concept,
+.radio-card {
+  flex-wrap: wrap;
+}
+.btn {
+  flex-wrap: wrap;
+}
+.actions > .btn {
+  width: 100%;
+  max-width: 22em;
+}
+.icon-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(8.5em, 100%), 1fr));
 }
 
 /* ---- mentor feedback: review label, «Κάτι δεν μου φαίνεται σωστό», words, help ---- */

@@ -47,6 +47,8 @@ export function applySettings(s: Settings) {
   root.classList.toggle("high-contrast", s.highContrast);
   root.dataset.theme = s.colorTheme ?? "light"; // high contrast, when on, wins over the theme
   root.classList.toggle("reduce-motion", s.reducedMotion);
+  // Media queries in rem do not see the student's letter size, so large letters get a class (ui-redesign 5.1).
+  root.classList.toggle("large-letters", s.fontScale >= 1.5);
 }
 
 interface SettingsContextValue {

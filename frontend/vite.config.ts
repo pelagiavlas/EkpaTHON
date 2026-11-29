@@ -19,7 +19,8 @@ export default defineConfig({
         theme_color: "#0a3d8f",
         icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }],
       },
-      workbox: { navigateFallbackDenylist: [/^\/api/, /^\/docs/] },
+      // The fonts (woff2) are cached with the app, so they work offline.
+      workbox: { navigateFallbackDenylist: [/^\/api/, /^\/docs/], globPatterns: ["**/*.{js,css,html,svg,woff2}"] },
     }),
   ],
   server: {
