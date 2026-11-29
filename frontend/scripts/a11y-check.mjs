@@ -726,8 +726,12 @@ async function redesign() {
       const look = await page.evaluate(() => ({
         sideways: document.documentElement.scrollWidth - window.innerWidth,
         primaries: [...document.querySelectorAll(".btn-primary")].filter((b) => b.offsetParent !== null).length,
+        // Menu words never break in the middle (only «Μίλα με κάποιον» may take two lines, at the space).
+        broken: [...document.querySelectorAll(".nav-word:not(.nav-word-two)")]
+          .filter((w) => w.getBoundingClientRect().height > parseFloat(getComputedStyle(w).lineHeight) * 1.5).map((w) => w.textContent),
       }));
       if (look.sideways > 1) problems.push(`${at}: οριζόντιο scroll ${look.sideways}px`);
+      if (look.broken.length) problems.push(`${at}: λέξη του μενού σπάει: ${look.broken.join(", ")}`);
       if (look.primaries > 1) problems.push(`${at}: ${look.primaries} κύρια κουμπιά (.btn-primary)`);
       if (width === 390) {
         // Motion: once, under 5 seconds (WCAG 2.2.2); the mascot never leaves its circle.

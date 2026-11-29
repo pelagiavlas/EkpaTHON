@@ -250,40 +250,175 @@ a {
   padding: 0.5rem min(1rem, 5vw) 7rem;
 }
 
+/* ---- the bottom menu (docs/ui-redesign.md 6.1) ----
+   Phone: a bar with a "pill" round each icon. Laptop: a floating bar in the middle. When the words
+   do not fit (letters 2×, 320px): a list at the end of the page. Always the same 5 places, always a
+   word, and the current page is filled, bold and underlined, never colour alone. Words never break. */
 .bottomnav {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   z-index: 10;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
   background: var(--bg);
   border-top: 2px solid var(--border);
+}
+.bottomnav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0.15rem;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
 }
 .bottomnav a {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.15rem;
-  min-height: 4rem;
-  padding: 0.4rem;
+  gap: 0.2rem;
+  min-height: 4.2em;
+  padding: 0.2rem 0.1rem;
   color: var(--text);
   text-decoration: none;
   font-weight: 600;
-  border-top: 5px solid transparent;
+  border-radius: var(--radius-btn);
 }
-.bottomnav a svg {
-  width: 1.6rem;
-  height: 1.6rem;
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.1em;
+  height: 1.85em;
+  flex: none;
+  border-radius: 999px;
+}
+.nav-pill svg {
+  width: 1.3em;
+  height: 1.3em;
+  flex: none;
+}
+.nav-word {
+  font-size: 0.72rem;
+  text-align: center;
+  white-space: nowrap;
+  word-break: keep-all;
+  hyphens: manual;
+  line-height: 1.25;
+}
+/* Only «Μίλα με κάποιον» may take two lines, and only at a space. */
+.nav-word-two {
+  white-space: normal;
+  max-width: 6.5em;
+}
+.nav-check {
+  display: none;
 }
 .bottomnav a[aria-current="page"] {
-  border-top-color: var(--primary);
-  background: var(--primary-soft);
   font-weight: 800;
+}
+.bottomnav a[aria-current="page"] .nav-pill {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+.bottomnav a[aria-current="page"] .nav-word {
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* Laptop: a floating bar in the middle, icon and word on one line. */
+@media (min-width: 900px) {
+  .bottomnav:not(.is-list) {
+    bottom: 1rem;
+    background: transparent;
+    border: 0;
+    pointer-events: none;
+  }
+  .bottomnav:not(.is-list) .bottomnav-list {
+    display: flex;
+    gap: 0.25rem;
+    width: fit-content;
+    max-width: calc(100% - 2rem);
+    margin: 0 auto;
+    padding: 0.35rem;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: var(--radius-card);
+    pointer-events: auto;
+  }
+  .bottomnav:not(.is-list) a {
+    flex-direction: row;
+    min-height: 3rem;
+    padding: 0.35rem 0.8rem 0.35rem 0.35rem;
+    gap: 0.35rem;
+  }
+  .bottomnav:not(.is-list) .nav-pill {
+    width: 2.2em;
+  }
+  .bottomnav:not(.is-list) .nav-word {
+    font-size: 0.9rem;
+  }
+  .bottomnav:not(.is-list) .nav-word-two {
+    white-space: nowrap;
+    max-width: none;
+  }
+  .bottomnav:not(.is-list) a[aria-current="page"] {
+    background: var(--primary);
+    color: var(--primary-ink);
+  }
+}
+
+/* A list at the end of the page when the words do not fit. Screen.tsx measures the menu in em
+   (so it follows the student's letter size) and adds .is-list: below 20em on a phone, 40em on a laptop. */
+.bottomnav.is-list .bottomnav-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0.5rem min(1rem, 5vw) 1rem;
+}
+.bottomnav.is-list a {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: 2.4em;
+  gap: 0.4rem;
+  padding: 0.35rem 0.4rem;
+}
+.bottomnav.is-list .nav-pill {
+  width: 1.4em;
+}
+.bottomnav.is-list .nav-word {
+  flex: 1 1 auto;
+  font-size: 0.9rem;
+  text-align: left;
+  white-space: normal;
+  max-width: none;
+}
+/* The current page in the list: ✓ in place of its icon, bold, underlined, soft background. */
+.bottomnav.is-list a[aria-current="page"] {
+  background: var(--primary-soft);
+}
+.bottomnav.is-list a[aria-current="page"] .nav-pill {
+  background: transparent;
+  color: var(--text);
+}
+.bottomnav.is-list a[aria-current="page"] .nav-icon {
+  display: none;
+}
+.bottomnav.is-list a[aria-current="page"] .nav-check {
+  display: block;
+}
+/* As a list the menu is part of the page, not fixed over it. */
+.bottomnav.is-list {
+  position: static;
+}
+.nav-as-list .main {
+  padding-bottom: 1.5rem;
+}
+html.nav-as-list {
+  scroll-padding-bottom: 1rem;
 }
 
 /* ---- buttons: big, icon + word ---- */
@@ -1409,17 +1544,6 @@ h3 > svg {
   color: var(--muted);
   font-size: 0.95rem;
 }
-/* Five items must fit on a phone, also with large letters (WCAG 1.4.10 reflow). */
-.bottomnav {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.bottomnav a {
-  font-size: 0.8rem;
-  padding: 0.35rem 0.05rem;
-  text-align: center;
-  overflow-wrap: anywhere;
-  hyphens: auto;
-}
 
 /* ---- letters 2× (docs/ui-redesign.md chapter 5): nothing scrolls sideways at 320px ----
    Grid and flex children may shrink below their longest word; a long word moves whole to the
@@ -1549,9 +1673,6 @@ legend {
     forced-color-adjust: none;
     background: Mark;
     color: MarkText;
-  }
-  .bottomnav a[aria-current="page"] {
-    border-top-color: Highlight;
   }
   .picto {
     forced-color-adjust: none; /* the pictures keep their own drawing on white */
