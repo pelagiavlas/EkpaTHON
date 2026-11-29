@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Check, ChevronRight, Contrast, Footprints, MoveVertical, Type, UserRound, Volume2, type LucideIcon } from "lucide-react";
 import { Screen } from "../components/Screen";
+import { LogoCard } from "../components/Logo";
+import { MascotDisc } from "../components/Mascot";
 import { Notice } from "../components/common";
 import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
@@ -56,7 +58,8 @@ export function Welcome() {
   if (index === -1) {
     const intro = "Λίγες ερωτήσεις για το τι σε βοηθά να διαβάζεις και να ακούς. Μπορείς να τα αλλάξεις όποτε θέλεις, στις Ρυθμίσεις.";
     return (
-      <Screen title="Καλώς ήρθες" hideNav listen={[{ text: `Καλώς ήρθες. ${intro}` }]}>
+      <Screen title="Καλώς ήρθες" hideNav listen={[{ text: `Καλώς ήρθες. ${intro}` }]} aside={<MascotDisc pose="wave" className="mascot-big" />}>
+        <p className="brand"><LogoCard /><span className="brand-name">Study Buddy</span></p>
         <p className="lead">Λίγες ερωτήσεις για το τι σε βοηθά να διαβάζεις και να ακούς.</p>
         <p>Δεν υπάρχουν σωστές απαντήσεις. Μπορείς να τα αλλάξεις όποτε θέλεις, στις Ρυθμίσεις.</p>
         <div className="actions">

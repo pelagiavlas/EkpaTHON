@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { Check, ChevronRight, CircleCheck, Copy, HandHelping, Info, Lightbulb, UserRound, Users, Volume2 } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
+import { MascotDisc } from "../components/Mascot";
 import { blockSpeech, EasyBlocks } from "../components/Blocks";
 import { Loading, Notice } from "../components/common";
 import { OptionGroup, onOff } from "../components/OptionGroup";
@@ -44,7 +45,7 @@ export function SetupTogether() {
 
   if (step === 0) {
     return (
-      <Screen title="Ρύθμιση μαζί με κάποιον" back={back} hideNav>
+      <Screen title="Ρύθμιση μαζί με κάποιον" back={back} hideNav aside={<MascotDisc pose="wave" className="mascot-big" />}>
         <p className="lead">Μπορείς να ρυθμίσεις την εφαρμογή μαζί με έναν άνθρωπο που εμπιστεύεσαι.</p>
         <p>Είναι {STEPS} βήματα: γράμματα, χρώματα, φωνή, ένα δοκιμαστικό κείμενο, μια δοκιμαστική ερώτηση και ο άνθρωπος που σε βοηθά. Μπορείς να αλλάξεις τις επιλογές σου όποτε θέλεις, στις Ρυθμίσεις.</p>
         <Notice icon={UserRound}>

@@ -7,8 +7,11 @@ import { useNavigate } from "react-router-dom";
 import { Coffee, Droplets, Moon, PartyPopper, Play, X } from "lucide-react";
 import { api, errorText } from "../api";
 import { announce } from "../announce";
+import { MascotDisc, type Pose } from "./Mascot";
 
-function Modal({ title, icon, onClose, children }: { title: string; icon: ReactNode; onClose: () => void; children: ReactNode }) {
+function Modal({ title, icon, mascot, onClose, children }: {
+  title: string; icon: ReactNode; mascot?: Pose; onClose: () => void; children: ReactNode;
+}) {
   const box = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -21,6 +24,7 @@ function Modal({ title, icon, onClose, children }: { title: string; icon: ReactN
   return (
     <dialog ref={box} className="modal" aria-labelledby={titleId}
       onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      {mascot && <MascotDisc pose={mascot} className="modal-mascot" />}
       <h2 id={titleId} className="with-icon">{icon}{title}</h2>
       {children}
     </dialog>
@@ -48,7 +52,7 @@ function BreakDialog({ onClose }: { onClose: () => void }) {
     announce(`Καλό διάλειμμα. Τελειώνει στις ${at.format(end)}.`);
   };
   return (
-    <Modal title="Χρειάζομαι διάλειμμα!" icon={<Coffee aria-hidden="true" />} onClose={onClose}>
+    <Modal title="Χρειάζομαι διάλειμμα!" icon={<Coffee aria-hidden="true" />} mascot="rest" onClose={onClose}>
       <p className="lead">Πάρε μια ανάσα! Σε περιμένω! Όλη η πρόοδός σου έχει αποθηκευτεί με ασφάλεια.</p>
       <div className="choices" role="group" aria-label="Πόσο θέλεις να κρατήσει;">
         {BREAKS.map((m) => (
@@ -85,7 +89,7 @@ function StopDialog({ onClose }: { onClose: () => void }) {
     api.get<Day>("/today/summary").then(setDay).catch((err) => setError(errorText(err)));
   }, []);
   return (
-    <Modal title="Φοβερή δουλειά για σήμερα!" icon={<PartyPopper aria-hidden="true" />} onClose={onClose}>
+    <Modal title="Φοβερή δουλειά για σήμερα!" icon={<PartyPopper aria-hidden="true" />} mascot="cheer" onClose={onClose}>
       <p className="lead">Μπράβο σου! Ολοκλήρωσες τη σημερινή σου προσπάθεια, εσύ ορίζεις το πρόγραμμά σου!</p>
       {error && <p className="field-error" role="alert">{error}</p>}
       {day && (

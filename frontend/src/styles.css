@@ -2047,3 +2047,84 @@ details[open] > summary.btn::before {
     fill: Canvas;
   }
 }
+
+/* ---- where the mascot stands (docs/ui-redesign.md chapters 7 and 9) ---- */
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.screen-head-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.screen-head-text h1 {
+  margin-bottom: 0.25rem;
+}
+.screen-head .mascot-disc {
+  width: 5.4rem;
+  height: 5.4rem;
+}
+.screen-head .mascot-disc.mascot-big,
+.empty-state .mascot-disc.mascot-big {
+  width: 6.5rem;
+  height: 6.5rem;
+}
+.large-letters .screen-head .mascot-disc {
+  width: 3.6rem;
+  height: 3.6rem;
+  order: -1;
+}
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.feedback-calm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+  border-radius: 20px;
+  padding: 1rem;
+}
+.feedback-calm .sb-mascot {
+  height: 4.7rem;
+}
+.feedback-calm-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.feedback-calm-text p {
+  margin: 0.25rem 0;
+}
+.modal-mascot {
+  width: 6rem;
+  height: 6rem;
+  margin: 0 auto 0.75rem;
+}
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.brand-name {
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+@media (forced-colors: active) {
+  .feedback-calm {
+    border-color: CanvasText;
+  }
+  .mascot-disc {
+    background: Canvas;
+    border: 2px solid CanvasText;
+  }
+}

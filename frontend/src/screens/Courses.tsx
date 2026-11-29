@@ -4,6 +4,7 @@ import { Check, ChevronRight, Info, Plus, Settings as SettingsIcon, Trash2 } fro
 import { useClock } from "../demo";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
+import { MascotDisc } from "../components/Mascot";
 import { COURSE_ICONS, CourseIcon, Loading, Notice } from "../components/common";
 import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
@@ -54,7 +55,12 @@ export function Courses() {
       )}
       {error && <Notice tone="error" live>{error}</Notice>}
       {!courses && !error && <Loading />}
-      {courses?.length === 0 && <p className="lead">Δεν έχεις ακόμα μαθήματα. Θες να προσθέσεις το πρώτο σου;</p>}
+      {courses?.length === 0 && (
+        <div className="empty-state">
+          <MascotDisc pose="idle" className="mascot-big" />
+          <p className="lead">Δεν έχεις ακόμα μαθήματα. Θες να προσθέσεις το πρώτο σου;</p>
+        </div>
+      )}
       {courses && courses.length > 0 && (
         <ul className="cards">
           {courses.map((c) => (

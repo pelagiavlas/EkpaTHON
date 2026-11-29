@@ -1,10 +1,13 @@
 import { Screen } from "../components/Screen";
+import { LogoCard } from "../components/Logo";
+import { MascotDisc } from "../components/Mascot";
 import { useLoad } from "../useLoad";
 
 export function AccessibilityStatement() {
   const { data: about } = useLoad<{ content_provider: "mock" | "llm" }>("/about");
   return (
-    <Screen title="Δήλωση προσβασιμότητας" back="/settings">
+    <Screen title="Δήλωση προσβασιμότητας" back="/settings" aside={<MascotDisc pose="idle" />}>
+      <p className="brand"><LogoCard /><span className="brand-name">Study Buddy</span></p>
       <p className="lead">Θέλουμε όλοι να μπορούν να χρησιμοποιούν αυτή την εφαρμογή.</p>
 
       <h2>Ποια πρότυπα ακολουθούμε</h2>

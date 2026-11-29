@@ -9,6 +9,7 @@ import { Screen } from "../components/Screen";
 import { fullDate } from "../dates";
 import { Loading, Notice } from "../components/common";
 import { useClock } from "../demo";
+import { MascotDisc, dailyGreeting } from "../components/Mascot";
 import { useSettings } from "../settings";
 import type { AppNotification, ConfirmResult, Today } from "../types";
 import { useLoad } from "../useLoad";
@@ -18,18 +19,19 @@ import { useLoad } from "../useLoad";
  *  Everything is an offer ("Θες να...;"), never "πρέπει", and nothing marks what did not happen. */
 export function TodayScreen() {
   const clock = useClock();
+  const [pose] = useState(() => dailyGreeting()); // waves only the first time each day
   const { settings } = useSettings();
   const { data, error, reload } = useLoad<Today>(`/today?${clock.query}`);
 
   const listen = data ? speechFor(data) : undefined;
 
   return (
-    <Screen title="Σήμερα" listen={listen} autoRead={settings.autoRead && !!data}>
+    <Screen title="Σήμερα" listen={listen} autoRead={settings.autoRead && !!data}
+      subtitle={data ? fullDate(new Date(data.now)) : undefined} aside={<MascotDisc pose={pose} />}>
       {error && <Notice tone="error" live>{error}</Notice>}
       {!data && !error && <Loading />}
       {data && (
         <>
-          <p className="step-count">{fullDate(new Date(data.now))}</p>
           {data.simulated_eclass && (
             <Notice icon={Info}>
               <p><strong>Προσομοιωμένα δεδομένα eClass.</strong> Τα μαθήματα, το πρόγραμμα και τα έγγραφα είναι για την παρουσίαση.</p>

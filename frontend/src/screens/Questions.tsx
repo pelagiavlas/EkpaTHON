@@ -8,6 +8,7 @@ import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, visibleBlocks } from "../components/Blocks";
 import { ConceptList, LEVELS, Loading, Notice, Pictogram } from "../components/common";
+import { Mascot } from "../components/Mascot";
 import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
@@ -400,10 +401,20 @@ function OneQuestion(props: {
 
       {result && (
         <div ref={feedback} tabIndex={-1} className="feedback">
-          <Notice tone={result.outcome === "correct" ? "success" : "calm"} icon={result.outcome === "correct" ? CircleCheck : Users}>
-            <p className="feedback-message">{result.message}</p>
-            {result.key_point && (result.done || result.outcome === "self_check") && <p>{result.key_point}</p>}
-          </Notice>
+          {result.outcome === "correct" ? (
+            <Notice tone="success" icon={CircleCheck}>
+              <p className="feedback-message">{result.message}</p>
+              {result.key_point && result.done && <p>{result.key_point}</p>}
+            </Notice>
+          ) : (
+            <div className="feedback-calm">
+              <Mascot pose="encourage" />
+              <div className="feedback-calm-text">
+                <p className="feedback-message">{result.message}</p>
+                {result.key_point && (result.done || result.outcome === "self_check") && <p>{result.key_point}</p>}
+              </div>
+            </div>
+          )}
           {result.outcome === "self_check" && (
             <div className="actions actions-row">
               <button type="button" className="btn btn-primary" onClick={() => finishWith("self-check", { close: true })}>Ναι, είναι κοντά</button>

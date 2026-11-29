@@ -14,10 +14,14 @@ interface ScreenProps {
   autoRead?: boolean;
   /** Supporter view: no student menu. */
   hideNav?: boolean;
+  /** Under the title (e.g. the date on «Σήμερα»). */
+  subtitle?: ReactNode;
+  /** Next to the title (the mascot in its circle, ui-redesign 9.1). Decorative. */
+  aside?: ReactNode;
   children: ReactNode;
 }
 
-export function Screen({ title, back, listen, autoRead = false, hideNav = false, children }: ScreenProps) {
+export function Screen({ title, back, listen, autoRead = false, hideNav = false, subtitle, aside, children }: ScreenProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -65,9 +69,19 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
         </div>
       </header>
       <main id="main" className="main">
-        <h1 ref={heading} tabIndex={-1}>
-          {title}
-        </h1>
+        {subtitle || aside ? (
+          <div className="screen-head">
+            <div className="screen-head-text">
+              <h1 ref={heading} tabIndex={-1}>{title}</h1>
+              {subtitle && <p className="step-count">{subtitle}</p>}
+            </div>
+            {aside}
+          </div>
+        ) : (
+          <h1 ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
+        )}
         {place && <p className="step-count place">Ενότητα {place}</p>}
         {children}
       </main>

@@ -24,7 +24,7 @@ export function CourseScreen() {
       {c && (
         <>
           {c.from_eclass && <TeachingPlan courseId={c.id} />}
-          <p>Κάθε ενότητα έχει τον δικό της τρόπο μελέτης. Όλες ξεκινούν «Με πολλή υποστήριξη».</p>
+          <p>Κάθε ενότητα έχει τον δικό της τρόπο μελέτης. Όλες ξεκινούν με «Βήμα - Βήμα καθοδήγηση».</p>
           <section aria-labelledby="chapters-title">
             <h2 id="chapters-title">Κεφάλαια</h2>
             {chapters.data?.length === 0 && <p>Δεν έχεις ανεβάσει ακόμα κεφάλαιο. Ανέβασε το PDF του μαθήματος.</p>}

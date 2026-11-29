@@ -25,7 +25,7 @@ export function CourseIcon({ name }: { name: string }) {
 // What each level changes. Only learning support: never letters, spacing, colours, voice or motion.
 export const LEVELS: Record<number, { name: string; description: string }> = {
   1: {
-    name: "Με πολλή υποστήριξη",
+    name: "Βήμα - Βήμα καθοδήγηση",
     description: "Έξυπνο κείμενο σε μικρά κομμάτια, με εικόνα και παράδειγμα. Οι δύσκολες λέξεις εξηγούνται μέσα στο κείμενο. Ερωτήσεις με 2 επιλογές.",
   },
   2: {
