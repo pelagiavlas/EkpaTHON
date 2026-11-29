@@ -1,20 +1,23 @@
-// Step 7: optional set-up together with a person the student trusts. Opened from the first-use
-// tip, never forced: one question per screen, the student chooses, everything can change later.
-// No diagnosis is asked: only what helps.
+// Step 7: optional set-up together with a person the student trusts. Opened from the end of the
+// first-use questions, never forced: one thing per screen, the student chooses, everything can
+// change later. A practice text and a practice question show how studying works; nothing about
+// them is stored. No diagnosis is asked: only what helps.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, ChevronRight, Copy, UserRound } from "lucide-react";
+import { Check, ChevronRight, CircleCheck, Copy, HandHelping, Info, Lightbulb, UserRound, Users, Volume2 } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
-import { Notice } from "../components/common";
+import { blockSpeech, EasyBlocks } from "../components/Blocks";
+import { Loading, Notice } from "../components/common";
 import { OptionGroup, onOff } from "../components/OptionGroup";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
 import { NO_GREEK_VOICE, RateChoice } from "./Settings";
-import type { Supporter } from "../types";
+import type { Practice, Supporter } from "../types";
+import { useLoad } from "../useLoad";
 
-const STEPS = 4;
+const STEPS = 6;
 type Colours = "light" | "soft" | "dark" | "contrast";
 
 export function SetupTogether() {
@@ -29,7 +32,7 @@ export function SetupTogether() {
     await update({ onboarded: true });
     navigate("/", { replace: true });
   };
-  const count = step >= 1 && step <= STEPS && <p className="step-count">Ερώτηση {step} από {STEPS}</p>;
+  const count = step >= 1 && step <= STEPS && <p className="step-count">Βήμα {step} από {STEPS}</p>;
   const nextButton = (
     <div className="actions">
       <button type="button" className="btn btn-primary" onClick={next}>
@@ -43,7 +46,7 @@ export function SetupTogether() {
     return (
       <Screen title="Ρύθμιση μαζί με κάποιον" back={back} hideNav>
         <p className="lead">Μπορείς να ρυθμίσεις την εφαρμογή μαζί με έναν άνθρωπο που εμπιστεύεσαι.</p>
-        <p>Είναι {STEPS} ερωτήσεις. Μπορείς να τις αλλάξεις όποτε θέλεις, στις Ρυθμίσεις.</p>
+        <p>Είναι {STEPS} βήματα: γράμματα, χρώματα, φωνή, ένα δοκιμαστικό κείμενο, μια δοκιμαστική ερώτηση και ο άνθρωπος που σε βοηθά. Μπορείς να αλλάξεις τις επιλογές σου όποτε θέλεις, στις Ρυθμίσεις.</p>
         <Notice icon={UserRound}>
           <p>
             <strong>Για τον άνθρωπο που βοηθά:</strong> αφήστε τον φοιτητή να διαλέξει. Δεν υπάρχουν σωστές απαντήσεις,
@@ -115,6 +118,26 @@ export function SetupTogether() {
   }
 
   if (step === 4) {
+    return (
+      <Screen title="Ένα δοκιμαστικό κείμενο" back={back} hideNav>
+        {count}
+        <PracticeText />
+        {nextButton}
+      </Screen>
+    );
+  }
+
+  if (step === 5) {
+    return (
+      <Screen title="Μια δοκιμαστική ερώτηση" back={back} hideNav>
+        {count}
+        <PracticeQuestion />
+        {nextButton}
+      </Screen>
+    );
+  }
+
+  if (step === 6) {
     return <SupporterStep back={back} onNext={next} count={count} />;
   }
 
@@ -129,6 +152,107 @@ export function SetupTogether() {
         </button>
       </div>
     </Screen>
+  );
+}
+
+function PracticeText() {
+  const speech = useSpeech();
+  const { data, error } = useLoad<Practice>("/practice");
+  if (error) return <Notice tone="error" live>{error}</Notice>;
+  if (!data) return <Loading />;
+  return (
+    <>
+      <p>Διάβασε αυτό το μικρό κείμενο. Έτσι θα δείχνει η ύλη σου. Οι δύσκολες λέξεις έχουν δίπλα τους μια εξήγηση.</p>
+      <section className="panel" aria-labelledby="practice-title">
+        <h2 id="practice-title">{data.title}</h2>
+        <EasyBlocks blocks={data.blocks} glossary={data.glossary} idPrefix="pr" />
+      </section>
+      {speech.enabled && (
+        <div className="actions">
+          <button type="button" className="btn" onClick={() => speech.speak(blockSpeech(data.blocks, data.glossary, "pr"))}>
+            <Volume2 aria-hidden="true" />
+            Άκου το κείμενο
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Checked by the server, but nothing is stored: it never reaches the support level or progress. */
+function PracticeQuestion() {
+  const { data, error: loadError } = useLoad<Practice>("/practice");
+  const [tried, setTried] = useState<string[]>([]);
+  const [hints, setHints] = useState(0);
+  const [result, setResult] = useState<{ correct: boolean; message: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  if (loadError) return <Notice tone="error" live>{loadError}</Notice>;
+  if (!data) return <Loading />;
+  const q = data.question;
+  const solved = !!result?.correct;
+
+  const send = async (option: string) => {
+    try {
+      const r = await api.post<{ correct: boolean; message: string }>("/practice/answer", { option });
+      setResult(r);
+      setError(null);
+      if (!r.correct) setTried((t) => [...t, option]);
+      setTimeout(() => feedback.current?.focus(), 0);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  return (
+    <>
+      <Notice icon={Info}>
+        <p>Αυτή η ερώτηση είναι μόνο για εξάσκηση. Δεν μετράει πουθενά και δεν αποθηκεύεται.</p>
+      </Notice>
+      <p>Είναι για το κείμενο του προηγούμενου βήματος. Αν κολλήσεις, υπάρχει η «Βοήθεια».</p>
+      <h2 className="question-prompt">{q.prompt}</h2>
+      <div className="answer-options" role="group" aria-label="Επιλογές απάντησης">
+        {q.options.map((o) => {
+          const wasTried = tried.includes(o);
+          return (
+            <button key={o} type="button" className={`btn btn-option ${wasTried ? "is-tried" : ""}`}
+              aria-disabled={solved || wasTried} onClick={() => !solved && !wasTried && send(o)}>
+              <span>{o}</span>
+              {wasTried && <span className="tried-note">Το δοκίμασες</span>}
+            </button>
+          );
+        })}
+      </div>
+      {error && <Notice tone="error" live>{error}</Notice>}
+      {result && (
+        <div ref={feedback} tabIndex={-1} className="feedback">
+          <Notice tone={result.correct ? "success" : "calm"} icon={result.correct ? CircleCheck : Users}>
+            <p className="feedback-message">{result.message}</p>
+            {result.correct && <p>Έτσι δουλεύουν οι ερωτήσεις. Στην κανονική μελέτη, η βοήθεια λιγοστεύει όσο τα καταφέρνεις χωρίς αυτήν.</p>}
+          </Notice>
+        </div>
+      )}
+      <section aria-label="Υποδείξεις" aria-live="polite" className="hints">
+        {q.hints.slice(0, hints).map((h, i) => (
+          <div key={i} className="hint">
+            <p className="hint-step"><Lightbulb aria-hidden="true" />Υπόδειξη {i + 1} από {q.hints.length}</p>
+            <p>{h}</p>
+          </div>
+        ))}
+      </section>
+      {!solved && (
+        <div className="actions">
+          <button type="button" className="btn btn-help" aria-disabled={hints >= q.hints.length} aria-describedby="practice-help-note"
+            onClick={() => setHints((n) => Math.min(n + 1, q.hints.length))}>
+            <HandHelping aria-hidden="true" />
+            Βοήθεια
+          </button>
+          <p id="practice-help-note" className="help-count">
+            {hints < q.hints.length ? `Υπάρχουν ακόμα ${q.hints.length - hints} υποδείξεις.` : "Είδες όλες τις υποδείξεις."}
+          </p>
+        </div>
+      )}
+    </>
   );
 }
 

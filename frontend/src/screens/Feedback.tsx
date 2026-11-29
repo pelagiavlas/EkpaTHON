@@ -54,7 +54,7 @@ export function ReportScreen() {
     return (
       <Screen title="Το στείλαμε" back={back}>
         <Notice tone="success" icon={CircleCheck} live><p>{sent}</p></Notice>
-        <p>Μέχρι τότε, μπορείς να δεις το πρωτότυπο κείμενο.</p>
+        <p>Μέχρι τότε, μπορείς να δεις την αρχική μορφή.</p>
         <div className="actions">
           <Link className="btn btn-primary" to={back}>
             <BookOpen aria-hidden="true" />
@@ -152,6 +152,9 @@ export function WordScreen() {
               </div>
             ))}
           </dl>
+          <p>
+            <Link className="text-link" to="/words">Όλες οι λέξεις μου</Link>
+          </p>
         </section>
       )}
     </Screen>

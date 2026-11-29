@@ -38,7 +38,7 @@ export const questionRoutes = {
   "GET /sections/1/study": {
     id: 1, number: "3.4", title: "Η επίδραση του μεγέθους", document_id: 1, document_title: "Κεφάλαιο 3",
     course_id: 1, course_name: "Στατιστική", position: 4, total: 4, prev_id: null, next_id: null, demo: false,
-    support: { section_id: 1, level: 2, level_name: "Με λιγότερη υποστήριξη", change: null, new_milestones: [] }, original: ["Το πρωτότυπο."],
+    support: { section_id: 1, level: 2, level_name: "Με μειωμένη εξωτερική καθοδήγηση", change: null, new_milestones: [] }, original: ["Το πρωτότυπο."],
     easy: { blocks: [{ type: "text", text: "Ρωτάμε πολλούς ανθρώπους." }], glossary: [], source: "fixture" },
     review: { status: "reviewed", label: "Ελέγχθηκε από άνθρωπο." },
   },

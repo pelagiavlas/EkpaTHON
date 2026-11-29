@@ -142,8 +142,7 @@ async function api(path, method = "GET", body) {
   return r.status === 204 ? null : r.json();
 }
 
-// Only for the checks (demo): the student never chooses a level; "manual" answers 403.
-const setLevel = (sectionId, level) => api(`/sections/${sectionId}/level?demo=true`, "POST", { level, reason: "demo" });
+const setLevel = (sectionId, level) => api(`/sections/${sectionId}/level`, "POST", { level, reason: "manual" });
 
 /** A wrong answer earlier today (in another section), so the next one offers «Πάμε να το δούμε μαζί». */
 async function wrongAnswerToday(sectionId) {
@@ -181,9 +180,21 @@ async function run(theme, device) {
   if (applied !== colorTheme) problems.push(`[${device}/${theme}] το θέμα χρωμάτων «${colorTheme}» δεν εφαρμόστηκε (${applied})`);
   await check(page, "settings-colors", theme, device);
 
-  // First use: the one-time tip with its only question (read each screen by itself?).
+  // First use: the questions about reading and listening come before anything else (Welcome).
   await api("/settings", "PUT", { ...chosen, onboarded: false });
-  await go("/courses", "courses-first-tip");
+  await page.goto(`${BASE}/courses`);
+  await page.getByRole("heading", { level: 1, name: "Καλώς ήρθες" }).waitFor();
+  await check(page, "welcome-intro", theme, device);
+  await page.getByRole("button", { name: "Ξεκίνα" }).click();
+  for (let i = 1; i <= 10; i++) {
+    await page.getByText(/^Ερώτηση \d+ από \d+$/).or(page.getByRole("heading", { level: 1, name: "Έτοιμο" })).first().waitFor();
+    if (await page.getByRole("heading", { level: 1, name: "Έτοιμο" }).count()) break;
+    await check(page, `welcome-question-${i}`, theme, device);
+    await page.getByRole("button", { name: "Συνέχεια", exact: true }).click();
+  }
+  await check(page, "welcome-done", theme, device);
+  await page.getByRole("button", { name: "Συνέχεια", exact: true }).click();
+  await page.waitForURL(`${BASE}/`);
   await api("/settings", "PUT", chosen);
 
   // Step 7: set-up together with a trusted person (optional, from the first-use tip).
@@ -193,7 +204,8 @@ async function run(theme, device) {
   await go("/setup-together", "setup-intro");
   await page.getByRole("button", { name: "Ξεκίνα" }).click();
   // Wait for each step's own title: the previous step's h1 is still there for a moment.
-  for (const [name, title] of [["setup-font", "Ποιο μέγεθος γραμμάτων"], ["setup-colours", "Ποια χρώματα"], ["setup-read", "Σε βοηθά να ακούς"]]) {
+  for (const [name, title] of [["setup-font", "Ποιο μέγεθος γραμμάτων"], ["setup-colours", "Ποια χρώματα"], ["setup-read", "Σε βοηθά να ακούς"],
+    ["setup-practice-text", "Ένα δοκιμαστικό κείμενο"], ["setup-practice-question", "Μια δοκιμαστική ερώτηση"]]) {
     await page.getByRole("heading", { level: 1, name: new RegExp(title) }).waitFor();
     await check(page, name, theme, device);
     if (name === "setup-read" && !(await page.getByRole("group", { name: "Πόσο γρήγορα να μιλά;" }).count())) {
@@ -248,11 +260,13 @@ async function run(theme, device) {
   const chapterId = page.url().split("/").pop();
   const chapter = await api(`/documents/${chapterId}`);
   const sec = Object.fromEntries(chapter.sections.map((s) => [s.number, s.id]));
-  // A new chapter whose concepts are known: information that names them. Nothing to answer.
+  // A new chapter whose concepts are known: an offer that names them, the student decides.
   if (chapter.known_start) {
     const offer = page.getByText(chapter.known_start.message);
-    if (!(await offer.isVisible().catch(() => false))) problems.push(`[${device}/${theme}] chapter: το «Ξέρεις ήδη…» δεν φαίνεται`);
-    if (await page.getByRole("button", { name: /Ναι, με λιγότερη|Όχι, κράτα/ }).count()) problems.push(`[${device}/${theme}] chapter: ζητά από τον φοιτητή να διαλέξει επίπεδο`);
+    if (!(await offer.isVisible().catch(() => false))) problems.push(`[${device}/${theme}] chapter: η πρόταση «Ξέρεις ήδη…» δεν φαίνεται`);
+    for (const label of ["Ναι, με μειωμένη εξωτερική καθοδήγηση", "Όχι, κράτα το όπως είναι"]) {
+      if (!(await page.getByRole("button", { name: label }).count())) problems.push(`[${device}/${theme}] chapter: λείπει το κουμπί «${label}»`);
+    }
   }
 
   // --- Level 1 (3.4): Easy-to-Read, explaining hints -------------------------------------------
@@ -263,7 +277,7 @@ async function run(theme, device) {
   }
   await page.goto(`${BASE}/sections/${sec["3.4"]}?demo=1`);
   const preview = page.getByRole("group", { name: "Δες την ενότητα με άλλο τρόπο μελέτης" });
-  await preview.getByRole("button", { name: "Αυτόνομα" }).click();
+  await preview.getByRole("button", { name: "Αυτοκατευθυνόμενη μάθηση" }).click();
   await check(page, "study-preview-autonomous", theme, device);
   await page.goto(`${BASE}/?demo=0`);
   await page.waitForFunction(() => sessionStorage.getItem("studybuddy-demo") === null);
@@ -287,12 +301,15 @@ async function run(theme, device) {
   await page.getByText("Σωστά. Το βρήκες.").waitFor();
   await check(page, "question-level1-answered", theme, device);
 
-  // --- Same topic (3.2): never a choice of level; a change made by itself is explained ---------
+  // --- Same topic (3.2): a proposal; the student says yes -------------------------------------
   await page.goto(`${BASE}/sections/${sec["3.2"]}`);
-  await page.getByRole("heading", { level: 1 }).waitFor();
-  if (await page.getByRole("link", { name: "Άλλαξε τρόπο μελέτης" }).count()) problems.push(`[${device}/${theme}] study: ο φοιτητής μπορεί να αλλάξει επίπεδο`);
-  if (await page.getByRole("button", { name: /Ναι, ας δοκιμάσω|Όχι τώρα/ }).count()) problems.push(`[${device}/${theme}] study: ερώτηση για αλλαγή επιπέδου`);
-  if (await page.getByText(/την προηγούμενη φορά|σε προηγούμενο κεφάλαιο/).count()) await check(page, "study-level-change-note", theme, device);
+  const yes = page.getByRole("button", { name: "Ναι, ας δοκιμάσω" });
+  await page.getByRole("link", { name: "Άλλαξε τρόπο μελέτης" }).waitFor();
+  if (await yes.isVisible().catch(() => false)) {
+    await check(page, "study-same-topic-proposal", theme, device);
+    await yes.click();
+    await page.locator(".level", { hasText: "Με μειωμένη εξωτερική καθοδήγηση" }).first().waitFor();
+  }
   await setLevel(sec["3.2"], 4);
   await page.reload();
   await check(page, "study-level4-original-first", theme, device);
@@ -414,7 +431,7 @@ async function run(theme, device) {
   await page.getByRole("button", { name: "Ξεκίνα" }).click();
   await page.getByLabel("Η απάντησή σου").waitFor();
   await check(page, "exam-question", theme, device);
-  if ((await api(`/sections/${sec["3.3"]}/level`, "POST", { level: 1, reason: "manual" })).detail === undefined) problems.push("level: «manual» accepted");
+  await go(`/sections/${sec["3.3"]}/level`, "change-level");
 
   // --- Accessibility settings are the same at every support level ------------------------------
   const looks = [];
@@ -551,6 +568,17 @@ async function run(theme, device) {
   const off = await fetch(`${BASE}/api/community/posts`);
   if (off.status !== 403) problems.push(`[${device}/${theme}] /api/community/posts answered ${off.status} outside demo`);
 
+  // The chapter offer, answered: the choice is said and focus stays on the page.
+  const fresh = await fetch(`${BASE}/api/courses/${stats.id}/documents`, {
+    method: "POST", body: (() => { const f = new FormData(); f.append("file", new Blob([readFileSync(PDF)], { type: "application/pdf" }), "k3.pdf"); return f; })(),
+  }).then((r) => r.json());
+  if (fresh.known_start) {
+    await page.goto(`${BASE}/chapters/${fresh.id}`);
+    await page.getByRole("button", { name: "Όχι, κράτα το όπως είναι" }).click();
+    await page.getByText("Εντάξει. Ο τρόπος μελέτης μένει όπως είναι.").waitFor();
+    await focusLost("chapter «Όχι, κράτα το όπως είναι»");
+    await check(page, "chapter-known-start-no", theme, device);
+  }
   await go("/nothing-here", "not-found");
 
   await browser.close();
@@ -659,7 +687,7 @@ async function layout() {
     return on && off ? { on: look(on), off: look(off) } : null;
   });
   if (!toggles || (!toggles.on.tick && JSON.stringify(toggles.on) === JSON.stringify(toggles.off))) {
-    problems.push(`[forced colors] study: το επιλεγμένο «Έξυπνο κείμενο/Πρωτότυπο» μοιάζει με το άλλο`);
+    problems.push(`[forced colors] study: το επιλεγμένο «Έξυπνο κείμενο/Αρχική μορφή» μοιάζει με το άλλο`);
   }
   const steps = await forced.evaluate(() => {
     const on = document.querySelector(".step-on"), off = document.querySelector(".step-off");

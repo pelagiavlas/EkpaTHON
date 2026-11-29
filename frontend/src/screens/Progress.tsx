@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronRight, CircleCheck, Info, TrendingDown } from "lucide-react";
+import { BookA, ChevronRight, CircleCheck, Info, TrendingDown } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { fullDate, onDate } from "../dates";
 import { ConceptList, CourseIcon, Loading, Notice } from "../components/common";
@@ -172,6 +172,11 @@ export function ProgressScreen() {
       {error && <Notice tone="error" live>{error}</Notice>}
       {!data && !error && <Loading />}
       {data && <ProgressBody data={data} detailsPath={(id) => `/progress/${id}`} />}
+      {data && (
+        <p>
+          <Link className="text-link" to="/words"><BookA aria-hidden="true" />Οι λέξεις μου</Link>
+        </p>
+      )}
     </Screen>
   );
 }

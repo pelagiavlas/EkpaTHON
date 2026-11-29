@@ -18,8 +18,7 @@ export interface Milestone {
   created_at: string;
 }
 
-/** A change of the way of studying, applied by itself at the start of a visit (never asked, never chosen). */
-export interface Change {
+export interface Proposal {
   reason: string;
   from_level: number;
   to_level: number;
@@ -30,8 +29,7 @@ export interface Support {
   section_id: number;
   level: number;
   level_name: string;
-  /** Present only on the day the level changed: what changed and why, in plain words. */
-  change?: Change | null;
+  proposal: Proposal | null;
   new_milestones: Milestone[];
 }
 
@@ -40,6 +38,7 @@ export interface Course {
   name: string;
   icon: string;
   chapters: number;
+  proposals: number;
   from_eclass: boolean;
   teaching: string | null;
   studied: number;
@@ -54,6 +53,7 @@ export interface SectionSummary {
   title: string;
   level: number;
   level_name: string;
+  has_proposal: boolean;
 }
 
 export interface Chapter {
@@ -65,7 +65,7 @@ export interface Chapter {
   sections: SectionSummary[];
   concepts_known: number;
   concepts_total: number;
-  /** "Ξέρεις ήδη … Θες να ξεκινήσεις με λιγότερη υποστήριξη;" The student decides. */
+  /** "Ξέρεις ήδη … Θες να ξεκινήσεις με μειωμένη εξωτερική καθοδήγηση;" The student decides. */
   known_start: { message: string } | null;
 }
 
@@ -169,6 +169,7 @@ export interface AnswerResult {
   message: string;
   key_point: string | null;
   done: boolean;
+  proposal: Proposal | null;
   new_milestones: Milestone[];
   /** «Πάμε να το δούμε μαζί»: help appears only after a wrong answer. */
   offer_help?: boolean;
@@ -280,6 +281,20 @@ export interface WordResult {
   gloss: string | null;
 }
 
+/** «Οι λέξεις μου»: a word the student asked about, once, with the section it came from. */
+export interface MyWord extends WordResult {
+  section_id: number;
+  section_label: string;
+}
+
+/** The practice text and question of «Ρύθμιση μαζί με κάποιον». Never stored. */
+export interface Practice {
+  title: string;
+  blocks: Block[];
+  glossary: GlossaryEntry[];
+  question: { prompt: string; options: string[]; hints: string[] };
+}
+
 export interface HelpContact {
   name: string;
   about: string;
@@ -312,9 +327,21 @@ export interface QueueWord {
   created_at: string;
 }
 
+/** An automatic Easy-to-Read text nobody has checked yet, next to its original. */
+export interface QueueText {
+  section_id: number;
+  section_label: string;
+  original: string[];
+  easy: string[];
+}
+
 export interface ReviewQueue {
   reports: QueueReport[];
   words: QueueWord[];
+  texts: QueueText[];
+  /** For the teacher: counts only, a section only from summary_min reports up. */
+  summary: { section_label: string; reports: number }[];
+  summary_min: number;
 }
 
 export interface AppNotification {

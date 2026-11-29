@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Accessibility, AudioLines, Check, ChevronRight, Contrast, Footprints, Type, UserRound, Volume2, type LucideIcon,
+  Accessibility, AudioLines, Check, ChevronRight, Contrast, Footprints, MessageCircleQuestion, Type, UserRound, Users, Volume2,
+  type LucideIcon,
 } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { Notice } from "../components/common";
@@ -18,6 +19,8 @@ const MENU: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/settings/voice", label: "Φωνή", icon: AudioLines },
   { to: "/settings/motion", label: "Κίνηση", icon: Footprints },
   { to: "/settings/supporter", label: "Υποστηρικτής", icon: UserRound },
+  { to: "/welcome", label: "Οι πρώτες ερωτήσεις, από την αρχή", icon: MessageCircleQuestion },
+  { to: "/setup-together", label: "Ρύθμιση μαζί με κάποιον", icon: Users },
   { to: "/accessibility", label: "Δήλωση προσβασιμότητας", icon: Accessibility },
 ];
 

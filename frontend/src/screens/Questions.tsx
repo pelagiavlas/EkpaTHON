@@ -7,18 +7,18 @@ import {
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, visibleBlocks } from "../components/Blocks";
-import { ConceptList, Loading, Notice, Pictogram } from "../components/common";
-import { MilestoneNotes, OriginalText } from "../components/Support";
+import { ConceptList, LEVELS, Loading, Notice, Pictogram } from "../components/common";
+import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
 import type {
-  AnswerResult, Concept, Hint, Milestone, Note, Option, PickResult, Question, Questions, Review, Study,
+  AnswerResult, Concept, Hint, Milestone, Note, Option, PickResult, Proposal, Question, Questions, Review, Study, Support,
 } from "../types";
 import { useLoad } from "../useLoad";
 import { ReviewLabel } from "./Feedback";
 import { StudyBreaks } from "../components/Breaks";
 
-type Phase = "intro" | "menu" | "keypoints" | "own" | "question" | "strategy" | "done";
+type Phase = "intro" | "menu" | "keypoints" | "own" | "question" | "proposal" | "strategy" | "done";
 
 export function QuestionsScreen() {
   const { id } = useParams();
@@ -29,11 +29,13 @@ export function QuestionsScreen() {
 
 function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number }) {
   const navigate = useNavigate();
+  const { settings } = useSettings();
   const speech = useSpeech();
   const set = useLoad<Questions>(`/sections/${sectionId}/questions`);
   const study = useLoad<Study>(`/sections/${sectionId}/study`);
   const [phase, setPhase] = useState<Phase | null>(null);
   const [index, setIndex] = useState(0);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
   const [showSection, setShowSection] = useState(false);
   // The button that opened or closed the section disappears, so focus moves on by itself:
   // to the section's heading when it opens, back to «Άνοιξε την ενότητα» when it closes (WCAG 2.4.3).
@@ -65,8 +67,14 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
     }
   };
 
-  // The way of studying never changes in the middle of a visit: after an answer, simply the next question.
-  const nextQuestion = (_result: AnswerResult) => advance();
+  const nextQuestion = (result: AnswerResult) => {
+    if (result.proposal) {
+      setProposal(result.proposal);
+      setPhase("proposal");
+      return;
+    }
+    advance();
+  };
 
   const back = `/sections/${sectionId}`;
   const level = data?.level ?? 1;
@@ -103,7 +111,7 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
       onPick={(p) => (p === "exam" ? navigate(`/sections/${sectionId}/exam`) : setPhase(p))} />;
   }
   if (phase === "keypoints") {
-    return <KeyPoints sectionId={sectionId} back={() => setPhase("menu")} onDone={() => setPhase("menu")} />;
+    return <KeyPoints sectionId={sectionId} back={() => setPhase("menu")} onDone={(r) => r.proposal ? (setProposal(r.proposal), setPhase("proposal")) : setPhase("menu")} />;
   }
   if (phase === "own") {
     return <OwnQuestion sectionId={sectionId} back={() => setPhase("menu")} />;
@@ -128,6 +136,16 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
             </button>
           )}
         </div>
+      </Screen>
+    );
+  }
+
+  if (phase === "proposal" && proposal) {
+    const support: Support = { section_id: data.section_id, level, level_name: LEVELS[level].name, proposal, new_milestones: [] };
+    return (
+      <Screen title="Μια πρόταση" back={back} autoRead={settings.autoRead} listen={[{ text: proposal.message }]}>
+        <SectionProposal support={support} onDone={() => (level >= 4 ? setPhase("menu") : advance())} />
+        <p>Αν πεις ναι, η αλλαγή ισχύει την επόμενη φορά που θα ανοίξεις την ενότητα.</p>
       </Screen>
     );
   }
@@ -432,7 +450,7 @@ function OneQuestion(props: {
 
       {searchHints.length > 0 && study && (
         <section className="panel" aria-labelledby={`orig-title-${question.id}`}>
-          <h2 id={`orig-title-${question.id}`}>Το πρωτότυπο κείμενο</h2>
+          <h2 id={`orig-title-${question.id}`}>Η αρχική μορφή</h2>
           <OriginalText
             idPrefix={`q${question.id}`}
             paragraphs={study.original}

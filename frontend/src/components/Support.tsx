@@ -1,19 +1,48 @@
-import { useEffect } from "react";
-import { CircleCheck, Flag, Info, MapPin } from "lucide-react";
-import { api } from "../api";
-import { Notice } from "./common";
+import { useEffect, useState } from "react";
+import { Check, CircleCheck, Flag, MapPin, Sparkles, X } from "lucide-react";
+import { api, errorText } from "../api";
+import { LEVELS, Notice } from "./common";
 import type { Milestone, Support } from "../types";
 
-/** The level changes by itself (never in the middle of a visit). On the day it changes, the section
- *  starts with a calm note: what changed and why. Never a grade; help stays where it always is. */
-export function LevelChangeNote({ support }: { support: Support }) {
-  const change = support.change;
-  if (!change) return null;
+/** "Θες λιγότερη/περισσότερη βοήθεια;" for one section. Nothing changes until the student says yes. */
+export function SectionProposal({ support, onDone }: { support: Support; onDone: (s: Support) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const proposal = support.proposal;
+  if (!proposal) return null;
+  const decide = async (yes: boolean) => {
+    try {
+      const updated = yes
+        ? await api.post<Support>(`/sections/${support.section_id}/level`, { level: proposal.to_level, reason: "proposal" })
+        : await api.post<Support>(`/sections/${support.section_id}/proposal/decline`);
+      onDone(updated);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
   return (
-    <Notice icon={Info} live>
-      <p>{change.message}</p>
-      <p>Τα γράμματα, τα χρώματα και ο ήχος μένουν όπως τα έχεις.</p>
-    </Notice>
+    <section className="proposal" aria-labelledby={`proposal-${support.section_id}`}>
+      <h2 id={`proposal-${support.section_id}`}>
+        <Sparkles aria-hidden="true" />
+        Μια πρόταση για αυτή την ενότητα
+      </h2>
+      <p>{proposal.message}</p>
+      <p>
+        <strong>Τι θα αλλάξει («{LEVELS[proposal.to_level].name}»):</strong>{" "}
+        {LEVELS[proposal.to_level].description}
+      </p>
+      <p>Τα γράμματα, τα χρώματα και ο ήχος μένουν όπως τα έχεις. Μπορείς να το αλλάξεις ξανά όποτε θέλεις.</p>
+      {error && <Notice tone="error" live>{error}</Notice>}
+      <div className="actions actions-row">
+        <button type="button" className="btn btn-primary" onClick={() => decide(true)}>
+          <Check aria-hidden="true" />
+          Ναι, ας δοκιμάσω
+        </button>
+        <button type="button" className="btn" onClick={() => decide(false)}>
+          <X aria-hidden="true" />
+          Όχι τώρα
+        </button>
+      </div>
+    </section>
   );
 }
 

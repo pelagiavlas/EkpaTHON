@@ -1,13 +1,14 @@
 import { Announcer } from "./announce";
 import { SectionPlace } from "./place";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useSettings } from "./settings";
 import { DemoFlagListener } from "./demo";
 import { Courses, NewCourse, RemoveCourse } from "./screens/Courses";
 import { TodayScreen } from "./screens/Today";
 import { CourseScreen, DeleteCourse } from "./screens/Course";
 import { UploadScreen } from "./screens/Upload";
 import { ChapterScreen } from "./screens/Chapter";
-import { StudyScreen } from "./screens/Study";
+import { ChangeLevel, StudyScreen } from "./screens/Study";
 import { QuestionsScreen } from "./screens/Questions";
 import { ExamScreen } from "./screens/Exam";
 import { CourseProgressScreen, ProgressScreen, SharedCourseProgress, SharedProgress } from "./screens/Progress";
@@ -21,10 +22,20 @@ import { SetupTogether } from "./screens/SetupTogether";
 import { NotificationsScreen } from "./screens/Notifications";
 import { CommunityScreen, ShareMilestoneScreen } from "./screens/Community";
 import { CommunityModerationScreen } from "./screens/CommunityModeration";
+import { Welcome } from "./screens/Welcome";
+import { WordsScreen } from "./screens/Words";
 import { ForumScreen, NewThreadScreen, SupporterForumScreen, SupporterThreadScreen, ThreadScreen } from "./screens/Forum";
 
-// No questions and no test before first use: the app opens straight on "Σήμερα".
+// First use: a few questions about reading and listening (Welcome), never about level, knowledge
+// or diagnosis. These open without them: the supporter's link, the statement, help, set-up together.
+const OPEN_BEFORE_WELCOME = ["/welcome", "/shared", "/accessibility", "/help", "/setup-together"];
+
 export function App() {
+  const { settings, loaded } = useSettings();
+  const { pathname } = useLocation();
+  const gated = !settings.onboarded && !OPEN_BEFORE_WELCOME.some((p) => pathname.startsWith(p));
+  if (gated && !loaded) return null; // wait for the saved settings, so nothing flashes first
+  if (gated) return <Navigate to="/welcome" replace />;
   return (
     <>
       <Announcer />
@@ -33,6 +44,7 @@ export function App() {
       </a>
       <DemoFlagListener />
       <Routes>
+        <Route path="/welcome" element={<Welcome />} />
         <Route path="/" element={<TodayScreen />} />
         <Route path="/courses" element={<Courses />} />
         <Route path="/courses/new" element={<NewCourse />} />
@@ -42,6 +54,7 @@ export function App() {
         <Route path="/courses/:id/delete" element={<DeleteCourse />} />
         <Route path="/chapters/:id" element={<ChapterScreen />} />
         <Route path="/sections/:id" element={<StudyScreen />} />
+        <Route path="/sections/:id/level" element={<ChangeLevel />} />
         <Route path="/sections/:id/questions" element={<SectionPlace><QuestionsScreen /></SectionPlace>} />
         <Route path="/sections/:id/exam" element={<SectionPlace><ExamScreen /></SectionPlace>} />
         <Route path="/sections/:id/report" element={<SectionPlace><ReportScreen /></SectionPlace>} />
@@ -58,6 +71,7 @@ export function App() {
         <Route path="/shared/:token/forum" element={<SupporterForumScreen />} />
         <Route path="/shared/:token/forum/:id" element={<SupporterThreadScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />
+        <Route path="/words" element={<WordsScreen />} />
         <Route path="/progress/:id" element={<CourseProgressScreen />} />
         <Route path="/settings" element={<SettingsHome />} />
         <Route path="/settings/text" element={<SettingsText />} />

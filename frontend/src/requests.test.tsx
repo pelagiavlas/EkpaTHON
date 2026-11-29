@@ -290,7 +290,7 @@ describe("progress", () => {
     expect(course.closest("summary")?.className).toContain("btn");
     await userEvent.setup().click(course);
     const history = course.closest("details")!.textContent ?? "";
-    expect(history).not.toMatch(/υποστήριξη|Αυτόνομα/);
+    expect(history).not.toMatch(/υποστήριξη|καθοδήγηση|Αυτοκατευθυνόμενη/);
     expect(history).toContain("Τετάρτη 25 Νοεμβρίου 2026");
   });
 });
