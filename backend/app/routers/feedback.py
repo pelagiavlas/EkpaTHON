@@ -2,6 +2,7 @@
 «Χρειάζομαι να μιλήσω με κάποιον». Everything stays on the device."""
 
 import json
+from collections import Counter
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -9,14 +10,15 @@ from sqlmodel import Session, select
 
 from app.config import load_config
 from app.content.rules import load_glossary, strip_accents
+from app.content.schema import EasyRead
 from app.db import get_session
-from app.models import ContentReport, Notification, Question, Section, SupporterAccess, UnknownWord
+from app.models import ContentCache, ContentReport, Notification, Question, Section, SupporterAccess, UnknownWord
 from app.notify import notify
 from app.routers.courses import get_or_404
 from app.routers.study import easy_read
 from app.schemas import (
-    ExplainIn, HelpContact, HelpOut, NotificationOut, QueueOut, QueueReportOut, QueueWordOut, ReportIn, ReportOut, WordIn,
-    WordOut,
+    ExplainIn, HelpContact, HelpOut, MyWordOut, NotificationOut, QueueOut, QueueReportOut, QueueTextOut, QueueWordOut, ReportIn,
+    ReportOut, SummaryRowOut, WordIn, WordOut,
 )
 
 router = APIRouter(tags=["feedback & help"])
@@ -77,7 +79,8 @@ def unknown_word(section_id: int, body: WordIn, session: Session = Depends(get_s
     same = [w for w in session.exec(select(UnknownWord).where(UnknownWord.section_id == section_id)).all()
             if strip_accents(w.word) == key]
     row = same[0] if same else UnknownWord(section_id=section_id, word=body.word, gloss=gloss)
-    if not same:
+    if not same or row.hidden:
+        row.hidden = False  # asked again: back in «Οι λέξεις μου»
         session.add(row)
         session.commit()
         session.refresh(row)
@@ -89,6 +92,37 @@ def unknown_words(section_id: int, session: Session = Depends(get_session)):
     get_or_404(session, Section, section_id, "Δεν βρέθηκε η ενότητα")
     rows = session.exec(select(UnknownWord).where(UnknownWord.section_id == section_id).order_by(UnknownWord.created_at))
     return [WordOut(id=w.id, word=w.word, gloss=w.gloss) for w in rows]
+
+
+@router.get("/unknown-words", response_model=list[MyWordOut])
+def my_words(session: Session = Depends(get_session)):
+    """«Οι λέξεις μου»: every word the student asked about, newest first, each word once."""
+    rows = session.exec(select(UnknownWord).where(UnknownWord.hidden == False)  # noqa: E712
+                        .order_by(UnknownWord.created_at.desc(), UnknownWord.id.desc())).all()
+    seen: set[str] = set()
+    out = []
+    for w in rows:
+        key = strip_accents(w.word)
+        if key in seen:
+            continue
+        seen.add(key)
+        gloss = w.gloss or next((o.gloss for o in rows if o.gloss and strip_accents(o.word) == key), None)
+        out.append(MyWordOut(id=w.id, word=w.word, gloss=gloss, section_id=w.section_id,
+                             section_label=_label(session.get(Section, w.section_id))))
+    return out
+
+
+@router.delete("/unknown-words/{word_id}", status_code=204)
+def hide_word(word_id: int, session: Session = Depends(get_session)):
+    """Remove a word from «Οι λέξεις μου» (every time it was asked). Nothing else changes."""
+    word = get_or_404(session, UnknownWord, word_id, "Δεν βρέθηκε η λέξη")
+    key = strip_accents(word.word)
+    for w in session.exec(select(UnknownWord)).all():
+        if strip_accents(w.word) == key:
+            w.hidden = True
+            session.add(w)
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.get("/help", response_model=HelpOut)
@@ -107,12 +141,14 @@ def _supporter(session: Session, token: str) -> SupporterAccess:
 
 @router.get("/shared/{token}/review", response_model=QueueOut)
 def review_queue(token: str, session: Session = Depends(get_session)):
-    """What waits for a person: reports not checked yet, words with no explanation yet."""
+    """What waits for a person: reports not checked yet, words with no explanation yet,
+    automatic texts nobody has read yet. Plus the anonymous summary for the teacher."""
     _supporter(session, token)
     reports = session.exec(select(ContentReport).where(ContentReport.resolved_at == None)  # noqa: E711
                            .order_by(ContentReport.created_at)).all()
     words = session.exec(select(UnknownWord).where(UnknownWord.gloss == None)  # noqa: E711
                          .order_by(UnknownWord.created_at)).all()
+    min_count = load_config().aggregate_min_count
 
     def question_prompt(r: ContentReport) -> str | None:
         q = session.get(Question, r.question_id) if r.question_id else None
@@ -124,7 +160,41 @@ def review_queue(token: str, session: Session = Depends(get_session)):
                                 created_at=r.created_at) for r in reports],
         words=[QueueWordOut(id=w.id, section_id=w.section_id, section_label=_label(session.get(Section, w.section_id)),
                             word=w.word, created_at=w.created_at) for w in words],
+        texts=_texts_to_check(session),
+        summary=_summary(session, min_count),
+        summary_min=min_count,
     )
+
+
+def _texts_to_check(session: Session) -> list[QueueTextOut]:
+    out = []
+    for cache in session.exec(select(ContentCache).where(ContentCache.reviewed_at == None)).all():  # noqa: E711
+        easy = EasyRead.model_validate_json(cache.easy_json)
+        if easy.source == "fixture":
+            continue  # written and checked by a person already
+        section = session.get(Section, cache.section_id)
+        lines = [b.text or b.formula or b.alt or "" for b in easy.blocks]
+        out.append(QueueTextOut(section_id=section.id, section_label=_label(section),
+                                original=json.loads(section.paragraphs_json), easy=[t for t in lines if t]))
+    return out
+
+
+def _summary(session: Session, min_count: int) -> list[SummaryRowOut]:
+    """Counts only. A section with fewer than min_count reports is not shown, so nobody is identified."""
+    counts = Counter(session.exec(select(ContentReport.section_id)).all())
+    return [SummaryRowOut(section_label=_label(session.get(Section, sid)), reports=n)
+            for sid, n in counts.most_common() if n >= min_count]
+
+
+@router.post("/shared/{token}/texts/{section_id}/approve", status_code=204)
+def approve_text(token: str, section_id: int, session: Session = Depends(get_session)):
+    """«Το διάβασα, είναι σωστό»: the automatic text gets the label «Ελέγχθηκε από άνθρωπο»."""
+    access = _supporter(session, token)
+    cache = get_or_404(session, ContentCache, section_id, "Δεν βρέθηκε το κείμενο")
+    cache.reviewed_by, cache.reviewed_at = access.name, datetime.now()
+    session.add(cache)
+    session.commit()
+    return Response(status_code=204)
 
 
 @router.post("/shared/{token}/reports/{report_id}/resolve", status_code=204)

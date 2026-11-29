@@ -1,4 +1,4 @@
-"""Three ways to study: «Με πολλή υποστήριξη» (1), «Με λιγότερη υποστήριξη» (2) and «Αυτόνομα» (4).
+"""Three ways to study: «Με πολλή υποστήριξη» (1), «Με μειωμένη εξωτερική καθοδήγηση» (2) and «Αυτοκατευθυνόμενη μάθηση» (4).
 «Από το πρωτότυπο» (3) is gone: never proposed, never chosen; old sections at 3 move to 2."""
 
 from sqlmodel import Session
@@ -22,7 +22,7 @@ def sections(client):
 
 
 def test_there_are_three_ways_to_study():
-    assert LEVEL_NAMES == {1: "Με πολλή υποστήριξη", 2: "Με λιγότερη υποστήριξη", 4: "Αυτόνομα"}
+    assert LEVEL_NAMES == {1: "Με πολλή υποστήριξη", 2: "Με μειωμένη εξωτερική καθοδήγηση", 4: "Αυτοκατευθυνόμενη μάθηση"}
     assert (step(1, +1), step(2, +1), step(4, +1)) == (2, 4, 4)
     assert (step(4, -1), step(2, -1), step(1, -1)) == (2, 1, 1)
 

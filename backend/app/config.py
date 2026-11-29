@@ -47,6 +47,7 @@ class Config:
     bkt: BKTConfig
     engine: str = "bkt"  # "bkt" or "rules" (the simple rules of [fading], kept as fallback)
     help_contacts: tuple[dict, ...] = ()  # «Χρειάζομαι να μιλήσω με κάποιον»: [[help.contacts]]
+    aggregate_min_count: int = 5  # [review]: the anonymous summary shows a section only from this many reports
 
 
 @lru_cache
@@ -58,4 +59,5 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         bkt=BKTConfig(**data.get("bkt", {})),
         engine=data.get("engine", {}).get("fading", "bkt"),
         help_contacts=tuple(data.get("help", {}).get("contacts", [])),
+        aggregate_min_count=data.get("review", {}).get("aggregate_min_count", 5),
     )

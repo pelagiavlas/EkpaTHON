@@ -1,6 +1,6 @@
 """What the community sees when a student shares a milestone.
 
-Fixed texts, in the first person: no numbers, no study mode («Από το πρωτότυπο», «Αυτόνομα»),
+Fixed texts, in the first person: no numbers, no study mode («Από το πρωτότυπο», «Αυτοκατευθυνόμενη μάθηση»),
 no concepts and no course. The milestones that name a study mode share one general text.
 """
 

@@ -32,7 +32,7 @@ EFFORT = "high"  # content is made once per section and cached, so quality matte
 # A refusal is retried on another model by the API itself (opt-in, routed by category).
 BETAS = ["server-side-fallback-2026-07-01"]
 
-STUDENT_MESSAGE = "Η απλοποίηση δεν έγινε αυτή τη φορά. Δοκίμασε ξανά αργότερα ή δες το πρωτότυπο κείμενο."
+STUDENT_MESSAGE = "Η απλοποίηση δεν έγινε αυτή τη φορά. Δοκίμασε ξανά αργότερα ή δες την αρχική μορφή."
 
 
 class LLMError(Exception):

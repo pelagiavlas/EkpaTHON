@@ -135,7 +135,7 @@ def test_students_see_ways_of_studying_not_level_numbers(setup):
     client, _, doc, sections = setup
     names = {s["level_name"] for s in doc["sections"]}
     assert names == {"Με πολλή υποστήριξη"}
-    for level, name in [(2, "Με λιγότερη υποστήριξη"), (4, "Αυτόνομα")]:
+    for level, name in [(2, "Με μειωμένη εξωτερική καθοδήγηση"), (4, "Αυτοκατευθυνόμενη μάθηση")]:
         assert set_level(client, sections["3.4"], level)["level_name"] == name
 
 

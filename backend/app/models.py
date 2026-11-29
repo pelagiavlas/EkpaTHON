@@ -54,12 +54,10 @@ class SectionSupport(SQLModel, table=True):
 
     section_id: int = Field(foreign_key="section.id", primary_key=True)
     level: int = 1
-    # A PENDING automatic change (one step), applied at the start of a visit on a later day.
-    # The student never chooses a level and is never asked yes/no.
-    proposal_to: int | None = None
-    proposal_reason: str | None = None  # bkt_up | bkt_down | rules_up | rules_down | hints_down | easy_use | known_start
-    pending_since: datetime | None = None  # when the evidence for the pending change was there
-    # Only answers and visits after the last change count for the next decision.
+    proposal_to: int | None = None  # a level waiting for the student's yes/no
+    proposal_reason: str | None = None  # fading_up | fading_down | easy_use | same_topic
+    pending_since: datetime | None = None  # unused (an older version applied changes by itself); kept for old databases
+    # Only answers and visits after the last decision count for new proposals.
     window_start: datetime = Field(default_factory=datetime.now)
 
 
@@ -68,6 +66,9 @@ class ContentCache(SQLModel, table=True):
 
     section_id: int = Field(foreign_key="section.id", primary_key=True)
     easy_json: str
+    # A person (a supporter, from the review queue) read the automatic text next to the original.
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
 
 
 class Question(SQLModel, table=True):
@@ -135,7 +136,7 @@ class LevelChange(SQLModel, table=True):
     from_level: int
     to_level: int
     reason: str  # fading_up | fading_down | easy_use | same_topic | manual
-    accepted: bool = True  # old databases: False = the student said "not now" (no longer asked)
+    accepted: bool = True  # False = the student said "not now"
     created_at: datetime = Field(default_factory=datetime.now)
     simulated: bool = False
 
@@ -238,6 +239,7 @@ class UnknownWord(SQLModel, table=True):
     gloss: str | None = None  # the explanation found when the student asked, or written by a supporter
     created_at: datetime = Field(default_factory=datetime.now)
     resolved_at: datetime | None = None  # a supporter wrote the explanation (review queue)
+    hidden: bool = False  # the student removed it from «Οι λέξεις μου» (an explanation stays usable)
 
 
 class Notification(SQLModel, table=True):

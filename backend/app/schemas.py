@@ -35,8 +35,7 @@ class MilestoneOut(BaseModel):
     created_at: datetime
 
 
-class ChangeOut(BaseModel):
-    """An automatic change of today, explained in plain words (never a grade)."""
+class ProposalOut(BaseModel):
     reason: str
     from_level: int
     to_level: int
@@ -47,13 +46,13 @@ class SupportOut(BaseModel):
     section_id: int
     level: int
     level_name: str
-    change: ChangeOut | None = None
+    proposal: ProposalOut | None
     new_milestones: list[MilestoneOut] = []
 
 
 class LevelIn(BaseModel):
     level: Literal[1, 2, 4]  # «Από το πρωτότυπο» (3) was removed
-    reason: Literal["demo", "manual"] = "demo"  # "manual" is refused: the student never chooses a level
+    reason: Literal["proposal", "manual"] = "manual"
 
 
 # --- courses and chapters -------------------------------------------------
@@ -68,6 +67,7 @@ class CourseOut(BaseModel):
     name: str
     icon: str
     chapters: int
+    proposals: int  # sections with a proposal waiting for an answer
     from_eclass: bool = False
     teaching: str | None = None  # "Στο μάθημα: 3.4 ... (εβδομάδα 9)"
     studied: int = 0  # sections with material the student has opened or answered
@@ -82,10 +82,15 @@ class SectionSummary(BaseModel):
     title: str
     level: int
     level_name: str
+    has_proposal: bool
 
 
 class KnownStartOut(BaseModel):
     message: str
+
+
+class KnownStartIn(BaseModel):
+    accept: bool
 
 
 class DocumentOut(BaseModel):
@@ -97,7 +102,7 @@ class DocumentOut(BaseModel):
     sections: list[SectionSummary]
     concepts_known: int = 0  # "Ξέρεις ήδη 3 από τις 5 έννοιες αυτού του κεφαλαίου"
     concepts_total: int = 0
-    known_start: KnownStartOut | None = None  # information: these sections start with a little less support (automatic)
+    known_start: KnownStartOut | None = None  # an offer to start with less support; the student decides
 
 
 # --- study ----------------------------------------------------------------
@@ -219,6 +224,7 @@ class AnswerOut(BaseModel):
     message: str
     key_point: str | None  # only after the student has tried
     done: bool
+    proposal: ProposalOut | None = None
     new_milestones: list[MilestoneOut] = []
     offer_help: bool = False  # «Πάμε να το δούμε μαζί»: help appears only after a wrong answer
 
@@ -493,6 +499,38 @@ class WordOut(BaseModel):
     gloss: str | None  # None: no explanation yet, a person will add one
 
 
+class PracticeQuestionOut(BaseModel):
+    prompt: str
+    options: list[str]
+    hints: list[str]
+
+
+class PracticeOut(BaseModel):
+    """The practice text and question: written by hand, the same for everyone, never stored."""
+    title: str
+    blocks: list[Block]
+    glossary: list[GlossaryEntry]
+    question: PracticeQuestionOut
+
+
+class PracticeAnswerIn(BaseModel):
+    option: str = Field(min_length=1, max_length=200)
+
+
+class PracticeAnswerOut(BaseModel):
+    correct: bool
+    message: str
+
+
+class MyWordOut(BaseModel):
+    """«Οι λέξεις μου»: one row per word, the latest time it was asked."""
+    id: int
+    word: str
+    gloss: str | None
+    section_id: int
+    section_label: str
+
+
 class HelpContact(BaseModel):
     name: str
     about: str = ""
@@ -526,9 +564,27 @@ class QueueWordOut(BaseModel):
     created_at: datetime
 
 
+class QueueTextOut(BaseModel):
+    """An automatic Easy-to-Read text nobody has checked yet, next to its original."""
+    section_id: int
+    section_label: str
+    original: list[str]
+    easy: list[str]
+
+
+class SummaryRowOut(BaseModel):
+    section_label: str
+    reports: int
+
+
 class QueueOut(BaseModel):
     reports: list[QueueReportOut]
     words: list[QueueWordOut]
+    texts: list[QueueTextOut] = []
+    # For the teacher: sections with many «Κάτι δεν μου φαίνεται σωστό». Counts only, no names,
+    # and a section only from summary_min reports up.
+    summary: list[SummaryRowOut] = []
+    summary_min: int = 5
 
 
 class ExplainIn(BaseModel):
