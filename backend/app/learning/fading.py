@@ -23,7 +23,7 @@ MIN_LEVEL = 1
 MAX_LEVEL = 4
 SEARCH_FROM_LEVEL = 3  # from this level on (that is, at 4), hints send the student into the original text
 LEVEL_NAMES = {
-    1: "Με πολλή υποστήριξη",
+    1: "Βήμα - Βήμα καθοδήγηση",
     2: "Με μειωμένη εξωτερική καθοδήγηση",
     4: "Αυτοκατευθυνόμενη μάθηση",
 }

@@ -134,7 +134,7 @@ def test_level_preview_only_in_demo_mode(setup, monkeypatch):
 def test_students_see_ways_of_studying_not_level_numbers(setup):
     client, _, doc, sections = setup
     names = {s["level_name"] for s in doc["sections"]}
-    assert names == {"Με πολλή υποστήριξη"}
+    assert names == {"Βήμα - Βήμα καθοδήγηση"}
     for level, name in [(2, "Με μειωμένη εξωτερική καθοδήγηση"), (4, "Αυτοκατευθυνόμενη μάθηση")]:
         assert set_level(client, sections["3.4"], level)["level_name"] == name
 
