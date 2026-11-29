@@ -106,7 +106,7 @@ def test_untouched_sections_say_not_started_and_the_intro_is_called_intro(client
 
 def test_the_level_history_calls_the_intro_intro(client, stats):
     course, sections = stats
-    client.post(f"/api/sections/{sections[None]}/level", json={"level": 2, "reason": "manual"})
+    client.post(f"/api/sections/{sections[None]}/level", params={"demo": True}, json={"level": 2, "reason": "demo"})
     history = client.get(f"/api/progress/{course['id']}").json()["level_history"]
     assert history[0]["section"] == "Εισαγωγή"
 
@@ -169,23 +169,22 @@ def test_a_new_chapter_says_what_is_already_known_and_from_where(new_chapter):
     offer = new_chapter["known_start"]
     assert offer["message"] == (
         "Ξέρεις ήδη τις έννοιες «δείγμα», «δειγματοληπτικό σφάλμα», «διάστημα εμπιστοσύνης» και "
-        "«επίπεδο εμπιστοσύνης» από το Κεφάλαιο 2. Θες να ξεκινήσεις τις ενότητες 3.1 και 3.2 με λιγότερη υποστήριξη;"
+        "«επίπεδο εμπιστοσύνης» από το Κεφάλαιο 2. Γι' αυτό οι ενότητες 3.1 και 3.2 θα ξεκινήσουν με λίγο "
+        "λιγότερη υποστήριξη. Αν δυσκολευτείς, η βοήθεια επιστρέφει μόνη της."
     )
-    assert {s["level"] for s in new_chapter["sections"]} == {1}  # nothing applied before the student says yes
+    assert {s["level"] for s in new_chapter["sections"]} == {1}  # nothing changes on upload
 
 
-def test_yes_starts_those_sections_with_less_support(client, new_chapter):
-    doc = client.post(f"/api/documents/{new_chapter['id']}/known-start", json={"accept": True}).json()
-    levels = {s["number"]: s["level"] for s in doc["sections"]}
+def test_known_sections_start_one_step_up_at_the_first_visit(client, new_chapter):
+    by_number = {s["number"]: s["id"] for s in new_chapter["sections"]}
+    levels = {n: client.get(f"/api/sections/{i}/study").json()["support"]["level"] for n, i in by_number.items()}
     assert (levels["3.1"], levels["3.2"], levels["3.3"], levels["3.4"]) == (2, 2, 1, 1)
-    assert doc["known_start"] is None
 
 
-def test_no_keeps_everything_as_it_is(client, new_chapter):
-    doc = client.post(f"/api/documents/{new_chapter['id']}/known-start", json={"accept": False}).json()
-    assert {s["level"] for s in doc["sections"]} == {1}
-    assert not any(s["has_proposal"] for s in doc["sections"]) and doc["known_start"] is None
-    assert client.get(f"/api/documents/{new_chapter['id']}").json()["known_start"] is None
+def test_there_is_nothing_to_answer(client, new_chapter):
+    r = client.post(f"/api/documents/{new_chapter['id']}/known-start", json={"accept": True})
+    assert r.status_code in (404, 405)
+    assert "has_proposal" not in new_chapter["sections"][0]
 
 
 def test_the_details_page_does_not_name_the_course_again(client, engine, stats):
@@ -197,6 +196,7 @@ def test_the_details_page_does_not_name_the_course_again(client, engine, stats):
 
 
 def test_the_easy_text_is_called_smart_text():
-    from app.learning.fading import PROPOSAL_MESSAGES
+    from app.learning.fading import change_message
 
-    assert "Έξυπνο κείμενο" in PROPOSAL_MESSAGES["easy_use"] and "Εύκολο" not in PROPOSAL_MESSAGES["easy_use"]
+    for message in (change_message("easy_use", 4, 2), change_message("fading_up", 1, 2)):
+        assert "Έξυπνο κείμενο" in message and "Εύκολο" not in message

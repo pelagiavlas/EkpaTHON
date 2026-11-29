@@ -18,7 +18,8 @@ export interface Milestone {
   created_at: string;
 }
 
-export interface Proposal {
+/** A change of the way of studying, applied by itself at the start of a visit (never asked, never chosen). */
+export interface Change {
   reason: string;
   from_level: number;
   to_level: number;
@@ -29,7 +30,8 @@ export interface Support {
   section_id: number;
   level: number;
   level_name: string;
-  proposal: Proposal | null;
+  /** Present only on the day the level changed: what changed and why, in plain words. */
+  change?: Change | null;
   new_milestones: Milestone[];
 }
 
@@ -38,7 +40,6 @@ export interface Course {
   name: string;
   icon: string;
   chapters: number;
-  proposals: number;
   from_eclass: boolean;
   teaching: string | null;
   studied: number;
@@ -53,7 +54,6 @@ export interface SectionSummary {
   title: string;
   level: number;
   level_name: string;
-  has_proposal: boolean;
 }
 
 export interface Chapter {
@@ -169,7 +169,6 @@ export interface AnswerResult {
   message: string;
   key_point: string | null;
   done: boolean;
-  proposal: Proposal | null;
   new_milestones: Milestone[];
   /** «Πάμε να το δούμε μαζί»: help appears only after a wrong answer. */
   offer_help?: boolean;
@@ -351,4 +350,32 @@ export interface ForumThread {
   section_id: number | null;
   section_label: string | null;
   posts: ForumPost[];
+}
+
+// «Κοινότητα φοιτητών» (demo only): pseudonyms, moderated before anyone else sees a post.
+export interface CommunityPost {
+  id: number;
+  pseudonym: string;
+  text: string;
+  kind: "post" | "reply" | "milestone";
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+  own: boolean;
+  replies: CommunityPost[];
+}
+
+export interface CommunityMilestone {
+  key: string;
+  text: string;
+  share_text: string;
+}
+
+export interface CommunityReviewPost {
+  id: number;
+  pseudonym: string;
+  text: string;
+  kind: "post" | "reply" | "milestone";
+  reports: number;
+  created_at: string;
+  parent_text: string | null;
 }

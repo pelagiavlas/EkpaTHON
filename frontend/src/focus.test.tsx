@@ -21,7 +21,7 @@ describe("focus never falls to the top of the page (WCAG 2.4.3)", () => {
     server.api = fakeApi({
       ...questionRoutes, "POST /attempts/9/hint": openSectionHint,
       "POST /attempts/9/answer": { outcome: "try_again", message: "Δεν πειράζει!", key_point: null, done: false,
-        proposal: null, new_milestones: [], offer_help: true },
+        new_milestones: [], offer_help: true },
     });
     const { QuestionsScreen } = await import("./screens/Questions");
     const user = userEvent.setup();

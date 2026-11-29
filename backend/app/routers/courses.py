@@ -15,7 +15,7 @@ from app.models import (
 )
 from app.content import SectionInput, get_provider
 from app.pdf import PdfError, pdf_to_sections
-from app.schemas import CourseIn, CourseOut, DocumentOut, KnownStartIn, SectionSummary, StrategyIn
+from app.schemas import CourseIn, CourseOut, DocumentOut, SectionSummary, StrategyIn
 
 router = APIRouter(tags=["courses & chapters"])
 
@@ -33,12 +33,7 @@ def course_out(session: Session, course: Course, today: date | None = None) -> C
     docs = session.exec(
         select(Document.id).where(Document.course_id == course.id, Document.simulated == False)  # noqa: E712
     ).all()
-    waiting = session.exec(
-        select(SectionSupport).join(Section, Section.id == SectionSupport.section_id)
-        .join(Document, Document.id == Section.document_id)
-        .where(Document.course_id == course.id, SectionSupport.proposal_to != None)  # noqa: E711
-    ).all()
-    out = CourseOut(id=course.id, name=course.name, icon=course.icon, chapters=len(docs), proposals=len(waiting),
+    out = CourseOut(id=course.id, name=course.name, icon=course.icon, chapters=len(docs),
                     from_eclass=course.ekpa_id is not None)
     if course.ekpa_id:
         from app.ekpa import service as ekpa
@@ -61,7 +56,6 @@ def document_out(session: Session, doc: Document) -> DocumentOut:
         sup = service.support(session, s.id)
         summaries.append(SectionSummary(
             id=s.id, number=s.number, title=s.title, level=sup.level, level_name=LEVEL_NAMES[sup.level],
-            has_proposal=service.proposal_out(sup) is not None,
         ))
     concepts = [c for s in session.exec(select(Section).where(Section.document_id == doc.id)) for c in service.section_concepts(s)]
     known, total = service.concept_summary(session, doc.course_id, concepts)
@@ -156,10 +150,10 @@ def import_pdf(session: Session, course: Course, data: bytes, filename: str, *, 
                source: str = "upload", ekpa_id: str | None = None, added_at: datetime | None = None) -> Document:
     """PDF -> sections -> concepts. Used for uploads and for documents that come from eClass.
     Every new section starts at level 1, no placement question. A section whose concepts the
-    student already knows gets a PROPOSAL, never a silent change. Raises PdfError."""
+    student already knows gets a pending change to level 2 (explained when it is applied). Raises PdfError."""
     sections = pdf_to_sections(data)
     if not sections:
-        raise PdfError("Δεν βρέθηκε κείμενο σε αυτό το PDF. Δοκίμασε άλλο.")
+        raise PdfError("Δεν βρέθηκε κείμενο σε αυτό το PDF. Θες να δοκιμάσεις άλλο;")
     sha = hashlib.sha256(data).hexdigest()
     doc = session.exec(select(Document).where(Document.course_id == course.id, Document.sha256 == sha)).first()
     if doc is not None:
@@ -195,7 +189,7 @@ async def upload_document(course_id: int, file: UploadFile, session: Session = D
     course = get_or_404(session, Course, course_id, "Δεν βρέθηκε το μάθημα")
     data = await file.read(MAX_PDF_BYTES + 1)
     if len(data) > MAX_PDF_BYTES:
-        raise HTTPException(413, "Το αρχείο είναι πολύ μεγάλο. Δοκίμασε ένα PDF μικρότερο από 20 MB.")
+        raise HTTPException(413, "Το αρχείο είναι πολύ μεγάλο. Θες να δοκιμάσεις ένα PDF μικρότερο από 20 MB;")
     try:
         doc = import_pdf(session, course, data, file.filename or "kefalaio.pdf")
     except PdfError as err:
@@ -213,15 +207,6 @@ def document_seen(document_id: int, session: Session = Depends(get_session)):
         doc.seen_at = datetime.now()
         session.add(doc)
         session.commit()
-
-
-@router.post("/documents/{document_id}/known-start", response_model=DocumentOut)
-def answer_known_start(document_id: int, body: KnownStartIn, session: Session = Depends(get_session)):
-    """The student's answer to "Ξέρεις ήδη ... Θες να ξεκινήσεις με λιγότερη υποστήριξη;" for the whole chapter."""
-    doc = get_or_404(session, Document, document_id, "Δεν βρέθηκε το κεφάλαιο")
-    service.answer_known_start(session, doc, body.accept)
-    session.commit()
-    return document_out(session, doc)
 
 
 @router.get("/documents/{document_id}", response_model=DocumentOut)

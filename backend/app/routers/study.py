@@ -15,6 +15,7 @@ from app.content.mock import as_section_input
 from app.content.review import review_of
 from app.content.schema import Block, EasyRead, QuestionContent
 from app.db import get_session
+from app.ekpa.clock import demo_enabled
 from app.learning import answers, service
 from app.learning.fading import SEARCH_FROM_LEVEL
 from app.learning.locate import Location, locate
@@ -76,12 +77,15 @@ def study(section_id: int, session: Session = Depends(get_session)):
     siblings = list(session.exec(select(Section.id).where(Section.document_id == doc.id).order_by(Section.position)))
     index = siblings.index(section.id)
     easy = easy_read(session, section)
+    now = datetime.now()
+    milestones = service.apply_pending(session, section.id, now)  # the start of a visit: never during one
+    change = service.change_out(session, section.id, now.date())
     sup = service.support(session, section.id)
     session.commit()
     return StudyOut(
         id=section.id, number=section.number, title=section.title,
         document_id=doc.id, document_title=doc.title, course_id=course.id, course_name=course.name,
-        support=service.support_out(sup), position=index + 1, total=len(siblings),
+        support=service.support_out(sup, milestones, change), position=index + 1, total=len(siblings),
         prev_id=siblings[index - 1] if index > 0 else None,
         next_id=siblings[index + 1] if index + 1 < len(siblings) else None,
         original=json.loads(section.paragraphs_json),
@@ -103,7 +107,7 @@ def start_visit(section_id: int, session: Session = Depends(get_session)):
 
 @router.post("/visits/{visit_id}/easy", response_model=SupportOut)
 def used_easy_text(visit_id: int, session: Session = Depends(get_session)):
-    """The student opened the Easy-to-Read text. At levels 3-4, often -> a proposal (never a change)."""
+    """The student opened the Easy-to-Read text. At level 4, often -> one level back, at the next visit on a new day."""
     visit = get_or_404(session, Visit, visit_id, "Δεν βρέθηκε η επίσκεψη")
     visit.used_easy = True
     session.add(visit)
@@ -113,30 +117,29 @@ def used_easy_text(visit_id: int, session: Session = Depends(get_session)):
     return service.support_out(sup)
 
 
-# --- support level of a section (changes ONLY with the student's yes) --------------
+# --- support level of a section (automatic; the student never chooses it) --------------
 
 @router.get("/sections/{section_id}/support", response_model=SupportOut)
 def read_support(section_id: int, session: Session = Depends(get_session)):
     get_or_404(session, Section, section_id, "Δεν βρέθηκε η ενότητα")
     sup = service.support(session, section_id)
+    change = service.change_out(session, section_id, date.today())
     session.commit()
-    return service.support_out(sup)
+    return service.support_out(sup, change=change)
 
 
 @router.post("/sections/{section_id}/level", response_model=SupportOut)
-def change_level(section_id: int, body: LevelIn, session: Session = Depends(get_session)):
+def change_level(section_id: int, body: LevelIn, demo: bool = False, session: Session = Depends(get_session)):
+    """Not for the student: the level follows the student's data only. Kept for the demo
+    (presentation preview and browser checks); the seed changes levels in the database directly."""
+    if body.reason == "manual":
+        raise HTTPException(403, "Ο τρόπος μελέτης αλλάζει μόνος του, με βάση το πώς τα πας.")
+    if not demo_enabled(demo):
+        raise HTTPException(403, "Μόνο για την παρουσίαση.")
     get_or_404(session, Section, section_id, "Δεν βρέθηκε η ενότητα")
-    milestones = service.set_level(session, section_id, body.level, body.reason)
+    milestones = service.set_level(session, section_id, body.level, "demo")
     session.commit()
     return service.support_out(service.support(session, section_id), milestones)
-
-
-@router.post("/sections/{section_id}/proposal/decline", response_model=SupportOut)
-def decline_proposal(section_id: int, session: Session = Depends(get_session)):
-    get_or_404(session, Section, section_id, "Δεν βρέθηκε η ενότητα")
-    sup = service.decline_proposal(session, section_id)
-    session.commit()
-    return service.support_out(sup)
 
 
 # --- questions ----------------------------------------------------------------------
@@ -356,24 +359,23 @@ def pick_sentence(attempt_id: int, body: PickIn, session: Session = Depends(get_
     return PickOut(correct=False, message="Δεν είναι αυτή. Ψάξε στην ίδια παράγραφο.")
 
 
-def _finish(session: Session, attempt: Attempt, correct: bool) -> tuple:
+def _finish(session: Session, attempt: Attempt, correct: bool) -> list[MilestoneOut]:
     attempt.correct = correct
     attempt.awaiting_self_check = False
     attempt.finished_at = datetime.now()
     session.add(attempt)
     session.flush()
     milestones: list[MilestoneOut] = []
-    proposal = None
     service.record_evidence(session, attempt)  # knowledge tracing (not for self-check or key points)
     session.flush()
-    if attempt.mode == "exam":  # practice updates what is known, but never proposes a change by itself
+    if attempt.mode == "exam":  # practice updates what is known, but never changes the level by itself
         milestones += service.award(session, "first_exam", attempt.section_id)
     else:
         if correct and attempt.mode == "question" and not (attempt.hints_used or attempt.search_steps or attempt.wrong_tries):
             milestones += service.award(session, "first_no_help", attempt.section_id)
-        proposal = service.proposal_out(service.update_proposal(session, attempt.section_id, attempt.concept))
+        service.update_pending(session, attempt.section_id, attempt.concept)  # applied at a later visit, never now
     session.commit()
-    return proposal, milestones
+    return milestones
 
 
 def _wrong(session: Session, attempt: Attempt) -> AnswerOut:
@@ -407,18 +409,16 @@ def answer(attempt_id: int, body: AnswerIn, session: Session = Depends(get_sessi
         if body.option_id not in allowed:
             raise HTTPException(422, "Διάλεξε μία από τις επιλογές που βλέπεις.")
         if body.option_id == 0:
-            proposal, ms = _finish(session, attempt, True)
-            return AnswerOut(outcome="correct", message=answers.CORRECT, key_point=content.key_point, done=True,
-                             proposal=proposal, new_milestones=ms)
+            ms = _finish(session, attempt, True)
+            return AnswerOut(outcome="correct", message=answers.CORRECT, key_point=content.key_point, done=True, new_milestones=ms)
         return _wrong(session, attempt)
 
     text = (body.text or "").strip()
     if not text:
         raise HTTPException(422, "Γράψε την απάντησή σου.")
     if answers.matches_open_answer(content, text):
-        proposal, ms = _finish(session, attempt, True)
-        return AnswerOut(outcome="correct", message=answers.CORRECT, key_point=content.key_point, done=True,
-                         proposal=proposal, new_milestones=ms)
+        ms = _finish(session, attempt, True)
+        return AnswerOut(outcome="correct", message=answers.CORRECT, key_point=content.key_point, done=True, new_milestones=ms)
     if attempt.mode != "exam" and attempt.wrong_tries < answers.WRITTEN_TRIES:
         return _wrong(session, attempt)
     attempt.awaiting_self_check = True
@@ -433,13 +433,13 @@ def self_check(attempt_id: int, body: SelfCheckIn, session: Session = Depends(ge
     if not attempt.awaiting_self_check:
         raise HTTPException(409, "Πρώτα γράψε την απάντησή σου.")
     attempt.self_checked = True
-    proposal, ms = _finish(session, attempt, body.close)
+    ms = _finish(session, attempt, body.close)
     if attempt.mode == "keypoints":
         message = answers.KEYPOINTS_YES if body.close else answers.KEYPOINTS_NO
     else:
         message = answers.SELF_CHECK_YES if body.close else answers.SELF_CHECK_NO
     return AnswerOut(outcome="correct" if body.close else "not_yet", message=message,
-                     key_point=content.key_point if content else None, done=True, proposal=proposal, new_milestones=ms)
+                     key_point=content.key_point if content else None, done=True, new_milestones=ms)
 
 
 @router.post("/attempts/{attempt_id}/explain", response_model=AnswerOut)
@@ -448,9 +448,9 @@ def explain(attempt_id: int, session: Session = Depends(get_session)):
     attempt, _, content = _open_attempt(session, attempt_id)
     if content is None or (attempt.wrong_tries == 0 and not attempt.awaiting_self_check):
         raise HTTPException(409, "Πρώτα δοκίμασε μία απάντηση. Μετά θα δεις την εξήγηση.")
-    proposal, ms = _finish(session, attempt, False)
+    ms = _finish(session, attempt, False)
     return AnswerOut(outcome="explained", message=answers.EXPLAINED, key_point=content.key_point, done=True,
-                     proposal=proposal, new_milestones=ms)
+                     new_milestones=ms)
 
 
 @router.post("/attempts/{attempt_id}/flags", status_code=204)

@@ -11,7 +11,8 @@ contrast, voice, motion):
                          or an own question; open questions with hints that point into the
                          original text; help only on request
 
-The rules only PROPOSE a change. The student decides.
+The student never chooses a level. The rules decide a PENDING change of one step (1 <-> 2 <-> 4),
+which is applied by itself at the start of the next visit on a new day and explained in plain words.
 """
 
 from dataclasses import dataclass
@@ -47,10 +48,11 @@ class Outcome:
     wrong_tries: int = 0
     search: bool = False  # answered at level 3-4
     fell_back: bool = False  # needed the explaining hints after searching
+    self_checked: bool = False  # the student compared with the key point: never a success
 
 
 def is_success(o: Outcome, cfg: FadingConfig) -> bool:
-    if not o.correct or o.wrong_tries:
+    if o.self_checked or not o.correct or o.wrong_tries:
         return False
     if o.search:
         return not o.fell_back
@@ -58,6 +60,8 @@ def is_success(o: Outcome, cfg: FadingConfig) -> bool:
 
 
 def is_struggle(o: Outcome, cfg: FadingConfig) -> bool:
+    if o.self_checked:
+        return not o.correct  # "Όχι ακόμα" is a struggle, "Ναι, είναι κοντά" is neither
     if not o.correct or o.wrong_tries:
         return True
     if o.search:
@@ -86,11 +90,23 @@ def easy_text_proposal(level: int, visits_used_easy: list[bool], cfg: FadingConf
     return len(recent) == cfg.easy_window and sum(recent) >= cfg.easy_down
 
 
-PROPOSAL_MESSAGES = {
-    "fading_up": "Σε αυτή την ενότητα τα καταφέρνεις όλο και πιο πολύ χωρίς βοήθεια. Θες να δοκιμάσεις με λιγότερη υποστήριξη;",
-    "fading_down": "Αυτή η ενότητα θέλει τώρα λίγο περισσότερη βοήθεια. Θες περισσότερη υποστήριξη;",
-    "easy_use": "Φαίνεται ότι σε βοηθά το Έξυπνο κείμενο. Θες να το βλέπεις από την αρχή;",
-    "known_up": "Τις έννοιες αυτής της ενότητας φαίνεται ότι τις ξέρεις. Θες να δοκιμάσεις με λιγότερη υποστήριξη;",
-    "concept_down": "Μια έννοια αυτής της ενότητας θέλει λίγη ακόμα δουλειά. Θες περισσότερη υποστήριξη;",
-    "known_start": "Ξέρεις ήδη τις έννοιες αυτής της ενότητας από προηγούμενα κεφάλαια. Θες να ξεκινήσεις με λιγότερη υποστήριξη;",
+# What the student reads on the day of an automatic change: what changed and why, never a grade.
+UP_MESSAGES = {
+    2: "Σήμερα το Έξυπνο κείμενο έχει μεγαλύτερα κομμάτια, γιατί την προηγούμενη φορά τα κατάφερες με λίγη βοήθεια. "
+       "Αν δυσκολευτείς, η βοήθεια είναι πάντα εδώ.",
+    4: "Σήμερα διαβάζεις το πρωτότυπο κείμενο, γιατί την προηγούμενη φορά τα κατάφερες σχεδόν χωρίς βοήθεια. "
+       "Αν το χρειαστείς, το Έξυπνο κείμενο είναι πάντα εδώ.",
 }
+KNOWN_START_MESSAGE = ("Σήμερα το Έξυπνο κείμενο έχει μεγαλύτερα κομμάτια, γιατί τις έννοιες αυτής της ενότητας "
+                       "τις έχεις συναντήσει σε προηγούμενο κεφάλαιο. Αν δυσκολευτείς, η βοήθεια είναι πάντα εδώ.")
+EASY_USE_MESSAGE = "Σήμερα το Έξυπνο κείμενο είναι από την αρχή μπροστά σου, γιατί σε βοήθησε τις προηγούμενες φορές."
+DOWN_MESSAGE = "Σήμερα έχεις πάλι περισσότερη υποστήριξη, για να σου είναι πιο εύκολο."
+
+
+def change_message(reason: str, from_level: int, to_level: int) -> str:
+    """Plain words for an automatic change. Never sounds like a grade or a failure."""
+    if to_level < from_level:
+        return EASY_USE_MESSAGE if reason == "easy_use" else DOWN_MESSAGE
+    if reason == "known_start":
+        return KNOWN_START_MESSAGE
+    return UP_MESSAGES.get(to_level, UP_MESSAGES[2])

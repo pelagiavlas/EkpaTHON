@@ -159,7 +159,10 @@ def test_an_explained_word_is_found_next_time_and_tells_the_student(client, sect
     assert client.get("/api/notifications").json() == []
 
 
-def test_the_european_helpline_for_children_and_young_people_is_there(client):
-    line = next(c for c in client.get("/api/help").json()["contacts"] if c["phone"] == "116111")
-    assert line["name"] == "Ευρωπαϊκή Γραμμή Υποστήριξης Παιδιών και Νέων - Χαμόγελο του Παιδιού"
-    assert "116111" in line["about"]
+def test_help_is_for_adult_students_at_nkua(client):
+    contacts = client.get("/api/help").json()["contacts"]
+    names = [c["name"] for c in contacts]
+    assert names[:2] == ["Μονάδα Προσβασιμότητας ΕΚΠΑ", "Υπηρεσία Ψυχολογικής Συμβουλευτικής ΕΚΠΑ"]
+    counselling = contacts[1]
+    assert "εμπιστευτικά" in counselling["about"] and counselling["url"].startswith("https://access.uoa.gr")
+    assert not any(c["phone"] == "116111" for c in contacts)  # a line for children, not for adult students

@@ -54,7 +54,7 @@ export function Courses() {
       )}
       {error && <Notice tone="error" live>{error}</Notice>}
       {!courses && !error && <Loading />}
-      {courses?.length === 0 && <p className="lead">Δεν έχεις ακόμα μαθήματα. Πρόσθεσε το πρώτο σου μάθημα.</p>}
+      {courses?.length === 0 && <p className="lead">Δεν έχεις ακόμα μαθήματα. Θες να προσθέσεις το πρώτο σου;</p>}
       {courses && courses.length > 0 && (
         <ul className="cards">
           {courses.map((c) => (
@@ -68,7 +68,6 @@ export function Courses() {
                     ? <span><strong>Έχεις μελετήσει:</strong> {c.studied} από {c.with_material} ενότητες</span>
                     : <span>{c.chapters === 1 ? "1 κεφάλαιο" : `${c.chapters} κεφάλαια`}</span>}
                   {c.next_text && <span className="next-step">{c.next_text}</span>}
-                  {c.proposals > 0 && <span className="badge">Έχεις πρόταση</span>}
                 </span>
                 <ChevronRight aria-hidden="true" />
               </Link>

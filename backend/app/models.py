@@ -54,9 +54,12 @@ class SectionSupport(SQLModel, table=True):
 
     section_id: int = Field(foreign_key="section.id", primary_key=True)
     level: int = 1
-    proposal_to: int | None = None  # a level waiting for the student's yes/no
-    proposal_reason: str | None = None  # fading_up | fading_down | easy_use | same_topic
-    # Only answers and visits after the last decision count for new proposals.
+    # A PENDING automatic change (one step), applied at the start of a visit on a later day.
+    # The student never chooses a level and is never asked yes/no.
+    proposal_to: int | None = None
+    proposal_reason: str | None = None  # bkt_up | bkt_down | rules_up | rules_down | hints_down | easy_use | known_start
+    pending_since: datetime | None = None  # when the evidence for the pending change was there
+    # Only answers and visits after the last change count for the next decision.
     window_start: datetime = Field(default_factory=datetime.now)
 
 
@@ -132,7 +135,7 @@ class LevelChange(SQLModel, table=True):
     from_level: int
     to_level: int
     reason: str  # fading_up | fading_down | easy_use | same_topic | manual
-    accepted: bool = True  # False = the student said "not now"
+    accepted: bool = True  # old databases: False = the student said "not now" (no longer asked)
     created_at: datetime = Field(default_factory=datetime.now)
     simulated: bool = False
 
@@ -266,3 +269,21 @@ class ForumPost(SQLModel, table=True):
     text: str
     created_at: datetime = Field(default_factory=datetime.now)
 
+
+
+class CommunityPost(SQLModel, table=True):
+    """«Κοινότητα»: works ONLY in demo mode (see app/routers/community.py).
+
+    On purpose there is no field that links a post to the profile, the progress or a milestone:
+    only the pseudonym the student typed, and the text.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    parent_id: int | None = Field(default=None, foreign_key="communitypost.id", index=True)  # a reply's post
+    pseudonym: str
+    text: str  # at most 500 characters
+    kind: str = "post"  # post | reply | milestone
+    status: str = "pending"  # pending | approved | rejected: nothing is shown to others before a moderator approves
+    reports: int = 0  # «Ανέφερε»: hidden from the reporter, back to the moderator
+    created_at: datetime = Field(default_factory=datetime.now)
+    simulated: bool = False  # demo posts from seed_demo

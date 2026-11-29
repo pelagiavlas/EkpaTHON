@@ -7,7 +7,7 @@ import { TodayScreen } from "./screens/Today";
 import { CourseScreen, DeleteCourse } from "./screens/Course";
 import { UploadScreen } from "./screens/Upload";
 import { ChapterScreen } from "./screens/Chapter";
-import { ChangeLevel, StudyScreen } from "./screens/Study";
+import { StudyScreen } from "./screens/Study";
 import { QuestionsScreen } from "./screens/Questions";
 import { ExamScreen } from "./screens/Exam";
 import { CourseProgressScreen, ProgressScreen, SharedCourseProgress, SharedProgress } from "./screens/Progress";
@@ -19,6 +19,8 @@ import { HelpScreen, ReportScreen, WordScreen } from "./screens/Feedback";
 import { ReviewQueueScreen } from "./screens/Review";
 import { SetupTogether } from "./screens/SetupTogether";
 import { NotificationsScreen } from "./screens/Notifications";
+import { CommunityScreen, ShareMilestoneScreen } from "./screens/Community";
+import { CommunityModerationScreen } from "./screens/CommunityModeration";
 import { ForumScreen, NewThreadScreen, SupporterForumScreen, SupporterThreadScreen, ThreadScreen } from "./screens/Forum";
 
 // No questions and no test before first use: the app opens straight on "Σήμερα".
@@ -40,7 +42,6 @@ export function App() {
         <Route path="/courses/:id/delete" element={<DeleteCourse />} />
         <Route path="/chapters/:id" element={<ChapterScreen />} />
         <Route path="/sections/:id" element={<StudyScreen />} />
-        <Route path="/sections/:id/level" element={<ChangeLevel />} />
         <Route path="/sections/:id/questions" element={<SectionPlace><QuestionsScreen /></SectionPlace>} />
         <Route path="/sections/:id/exam" element={<SectionPlace><ExamScreen /></SectionPlace>} />
         <Route path="/sections/:id/report" element={<SectionPlace><ReportScreen /></SectionPlace>} />
@@ -51,6 +52,9 @@ export function App() {
         <Route path="/forum" element={<ForumScreen />} />
         <Route path="/forum/new" element={<NewThreadScreen />} />
         <Route path="/forum/:id" element={<ThreadScreen />} />
+        <Route path="/community" element={<CommunityScreen />} />
+        <Route path="/community/milestone" element={<ShareMilestoneScreen />} />
+        <Route path="/community/moderate" element={<CommunityModerationScreen />} />
         <Route path="/shared/:token/forum" element={<SupporterForumScreen />} />
         <Route path="/shared/:token/forum/:id" element={<SupporterThreadScreen />} />
         <Route path="/progress" element={<ProgressScreen />} />

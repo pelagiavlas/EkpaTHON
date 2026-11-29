@@ -1,3 +1,4 @@
+from app.pdf import extract
 from scripts.pdfgen import build_image_only_pdf, build_pdf
 
 PDF = build_pdf([
@@ -39,7 +40,7 @@ def test_same_pdf_twice_is_not_duplicated(client):
 def test_scanned_pdf_message(client):
     r = upload(client, make_course(client), build_image_only_pdf())
     assert r.status_code == 422
-    assert r.json()["detail"] == "Αυτό το PDF είναι φωτογραφία, δοκίμασε άλλο."
+    assert r.json()["detail"] == extract.ScannedPdfError().args[0]
 
 
 def test_not_a_pdf_message(client):

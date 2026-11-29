@@ -4,7 +4,8 @@
 
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { CircleCheck, MessageCircle, Plus, Send, UserRound } from "lucide-react";
+import { CircleCheck, MessageCircle, Plus, Send, UserRound, UsersRound } from "lucide-react";
+import { useFeatures } from "../features";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { fullDateTime } from "../dates";
@@ -98,8 +99,10 @@ function Conversation({ thread, you, replyLabel, send }: {
 
 export function ForumScreen() {
   const { data, error } = useLoad<ThreadSummary[]>("/forum/threads");
+  const features = useFeatures();
   return (
-    <Screen title="Οι ερωτήσεις μου" back="/help">
+    <Screen title="Ρώτα κάποιον" back="/help">
+      <h2>Οι άνθρωποί μου</h2>
       <p>Ρώτα τους ανθρώπους που εμπιστεύεσαι. Βλέπουν τις ερωτήσεις μόνο όσοι έχουν πρόσβαση στην πρόοδό σου.</p>
       <div className="actions">
         <Link className="btn btn-primary" to="/forum/new">
@@ -111,6 +114,18 @@ export function ForumScreen() {
       {!data && !error && <Loading />}
       {data?.length === 0 && <p>Δεν έχεις κάνει ακόμα ερώτηση.</p>}
       {data && data.length > 0 && <ThreadList threads={data} to={(id) => `/forum/${id}`} waiting="Περιμένει απάντηση" />}
+      {features.community && (
+        <section aria-labelledby="community-title">
+          <h2 id="community-title">Κοινότητα φοιτητών (δοκιμαστική)</h2>
+          <p>Άλλοι φοιτητές, με ψευδώνυμο. Ό,τι γράφεις το βλέπουν οι άλλοι μόνο αφού το ελέγξει ένας επόπτης.</p>
+          <div className="actions">
+            <Link className="btn" to="/community">
+              <UsersRound aria-hidden="true" />
+              Πήγαινε στην Κοινότητα
+            </Link>
+          </div>
+        </section>
+      )}
     </Screen>
   );
 }

@@ -219,6 +219,10 @@ export function HelpScreen() {
               <Link to="/settings/supporter">Ρυθμίσεις → Υποστηρικτής</Link>.
             </p>
           )}
+          <p>Η εφαρμογή δεν ειδοποιεί κανέναν. Εσύ αποφασίζεις αν και σε ποιον θα μιλήσεις.</p>
+          <p className="help-emergency">
+            Αν κινδυνεύεις άμεσα: <a href="tel:112">κάλεσε το 112</a>.
+          </p>
         </>
       )}
     </Screen>

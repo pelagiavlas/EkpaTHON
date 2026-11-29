@@ -36,7 +36,6 @@ export function CourseScreen() {
                     <span className="card-body">
                       <span className="card-title">{ch.title}</span>
                       <span>{ch.sections.length} ενότητες</span>
-                      {ch.sections.some((s) => s.has_proposal) && <span className="badge">Έχεις πρόταση</span>}
                     </span>
                     <ChevronRight aria-hidden="true" />
                   </Link>

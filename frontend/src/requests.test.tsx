@@ -18,7 +18,7 @@ vi.mock("./api", async (original) => {
 const NEARLY = "Σχεδόν το βρήκες! Ήσουν τόσο κοντά. Δοκίμασε ξανά.";
 const NEVER_MIND = "Δεν πειράζει! Κάθε προσπάθεια σε βοηθάει να το καταλάβεις καλύτερα.";
 const wrong = (message: string, offer_help: boolean) => ({
-  outcome: "try_again", message, key_point: null, done: false, proposal: null, new_milestones: [], offer_help,
+  outcome: "try_again", message, key_point: null, done: false, new_milestones: [], offer_help,
 });
 const hint = (step: number) => ({
   kind: "explain", step, text: `Υπόδειξη ${step}.`, action: null, section_id: null,
@@ -97,6 +97,18 @@ describe("the study screen", () => {
     expect(screen.getByRole("link", { name: "Ρώτα κάποιον για αυτή την ενότητα" })).toBeTruthy();
   });
 
+  it("never offers to choose the way of studying, and explains a change made by itself", async () => {
+    const study = questionRoutes["GET /sections/1/study"];
+    const message = "Σήμερα το Έξυπνο κείμενο έχει μεγαλύτερα κομμάτια, γιατί την προηγούμενη φορά τα κατάφερες με λίγη βοήθεια.";
+    server.api = fakeApi({ ...questionRoutes, "GET /sections/1/study": {
+      ...study, support: { ...study.support, change: { reason: "rules_up", from_level: 1, to_level: 2, message } } } });
+    const { StudyScreen } = await import("./screens/Study");
+    renderApp(<Routes><Route path="/sections/:id" element={<StudyScreen />} /></Routes>, "/sections/1");
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/Άλλαξε τρόπο μελέτης/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ναι, ας δοκιμάσω/ })).toBeNull();
+  });
+
   it("«Χρειάζομαι διάλειμμα!» offers 5, 10 or 15 minutes and says the progress is saved", async () => {
     server.api = fakeApi(questionRoutes);
     const { StudyScreen } = await import("./screens/Study");
@@ -138,16 +150,18 @@ describe("the menu and «Μίλα με κάποιον»", () => {
     expect(screen.queryByRole("link", { name: "Χρειάζομαι να μιλήσω με κάποιον" })).toBeNull();
   });
 
-  it("the helpline has a «Κάλεσε» button that calls 116111", async () => {
+  it("a contact with a phone has a «Κάλεσε» button, and 112 is there, calm, at the end", async () => {
     server.api = fakeApi({
-      "GET /help": { contacts: [{ name: "Ευρωπαϊκή Γραμμή Υποστήριξης Παιδιών και Νέων - Χαμόγελο του Παιδιού",
-        about: "Γραμμή 116111.", phone: "116111", email: null, url: null }], supporters: [] },
+      "GET /help": { contacts: [{ name: "Υπηρεσία Ψυχολογικής Συμβουλευτικής ΕΚΠΑ",
+        about: "Αν νιώθεις άγχος ή πίεση. Δωρεάν και εμπιστευτικά.", phone: "210 000 0000", email: null, url: null }],
+      supporters: [] },
     });
     const { HelpScreen } = await import("./screens/Feedback");
     renderApp(<HelpScreen />, "/help");
     const call = await screen.findByRole("link", { name: /^Κάλεσε/ });
-    expect(call.getAttribute("href")).toBe("tel:116111");
-    expect(call.textContent).toContain("Κάλεσε");
+    expect(call.getAttribute("href")).toBe("tel:2100000000");
+    expect(screen.getByText(/Η εφαρμογή δεν ειδοποιεί κανέναν/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "κάλεσε το 112" }).getAttribute("href")).toBe("tel:112");
   });
 });
 
@@ -171,7 +185,7 @@ describe("courses", () => {
 
   it("removing a course is on «Τα μαθήματά μου», not inside each course", async () => {
     server.api = fakeApi({
-      "GET /courses": [{ id: 1, name: "Στατιστική", icon: "chart", chapters: 1, from_eclass: true, studied: 0, with_material: 0, proposals: 0 }],
+      "GET /courses": [{ id: 1, name: "Στατιστική", icon: "chart", chapters: 1, from_eclass: true, studied: 0, with_material: 0 }],
       "GET /courses/1": { id: 1, name: "Στατιστική", icon: "chart", chapters: 0, from_eclass: false },
       "GET /courses/1/documents": [],
     });

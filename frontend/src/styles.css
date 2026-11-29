@@ -1683,3 +1683,71 @@ details[open] > summary.btn::before {
     border-color: CanvasText;
   }
 }
+
+/* ---- «Κοινότητα φοιτητών» (demo only) ---- */
+.forum-list,
+.forum-replies {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.forum-post {
+  border: 2px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: var(--surface);
+}
+.forum-milestone {
+  border-color: var(--success);
+}
+.forum-author {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.forum-kind {
+  font-weight: 500;
+}
+.forum-date {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0.1rem 0 0.5rem;
+}
+.forum-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.forum-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.forum-status svg {
+  flex: none;
+}
+.forum-replies {
+  border-left: 4px solid var(--border-soft);
+  padding-left: 0.9rem;
+  margin: 0.75rem 0;
+}
+.forum-replies article {
+  padding: 0.5rem 0;
+}
+.field-hint {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0.25rem 0;
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0.6rem 0.25rem;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 650;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}

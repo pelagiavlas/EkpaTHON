@@ -35,7 +35,8 @@ class MilestoneOut(BaseModel):
     created_at: datetime
 
 
-class ProposalOut(BaseModel):
+class ChangeOut(BaseModel):
+    """An automatic change of today, explained in plain words (never a grade)."""
     reason: str
     from_level: int
     to_level: int
@@ -46,13 +47,13 @@ class SupportOut(BaseModel):
     section_id: int
     level: int
     level_name: str
-    proposal: ProposalOut | None
+    change: ChangeOut | None = None
     new_milestones: list[MilestoneOut] = []
 
 
 class LevelIn(BaseModel):
     level: Literal[1, 2, 4]  # «Από το πρωτότυπο» (3) was removed
-    reason: Literal["proposal", "manual"] = "manual"
+    reason: Literal["demo", "manual"] = "demo"  # "manual" is refused: the student never chooses a level
 
 
 # --- courses and chapters -------------------------------------------------
@@ -67,7 +68,6 @@ class CourseOut(BaseModel):
     name: str
     icon: str
     chapters: int
-    proposals: int  # sections with a proposal waiting for an answer
     from_eclass: bool = False
     teaching: str | None = None  # "Στο μάθημα: 3.4 ... (εβδομάδα 9)"
     studied: int = 0  # sections with material the student has opened or answered
@@ -82,15 +82,10 @@ class SectionSummary(BaseModel):
     title: str
     level: int
     level_name: str
-    has_proposal: bool
 
 
 class KnownStartOut(BaseModel):
     message: str
-
-
-class KnownStartIn(BaseModel):
-    accept: bool
 
 
 class DocumentOut(BaseModel):
@@ -102,7 +97,7 @@ class DocumentOut(BaseModel):
     sections: list[SectionSummary]
     concepts_known: int = 0  # "Ξέρεις ήδη 3 από τις 5 έννοιες αυτού του κεφαλαίου"
     concepts_total: int = 0
-    known_start: KnownStartOut | None = None  # an offer to start with less support; the student decides
+    known_start: KnownStartOut | None = None  # information: these sections start with a little less support (automatic)
 
 
 # --- study ----------------------------------------------------------------
@@ -224,7 +219,6 @@ class AnswerOut(BaseModel):
     message: str
     key_point: str | None  # only after the student has tried
     done: bool
-    proposal: ProposalOut | None = None
     new_milestones: list[MilestoneOut] = []
     offer_help: bool = False  # «Πάμε να το δούμε μαζί»: help appears only after a wrong answer
 

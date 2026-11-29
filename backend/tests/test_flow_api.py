@@ -24,7 +24,34 @@ def setup(client):
 
 
 def set_level(client, section_id, level):
-    return client.post(f"/api/sections/{section_id}/level", json={"level": level, "reason": "manual"}).json()
+    return client.post(f"/api/sections/{section_id}/level", params={"demo": True}, json={"level": level, "reason": "demo"}).json()
+
+
+def pending(engine, section_id):
+    """The pending automatic change (never shown as a question, never applied during the same day)."""
+    from app.models import SectionSupport
+    with Session(engine) as s:
+        sup = s.get(SectionSupport, section_id)
+        return (sup.proposal_to, sup.proposal_reason) if sup else (None, None)
+
+
+def a_day_later(engine, section_id):
+    """Move the evidence of a pending change one day back: the next visit is on a new day."""
+    from datetime import timedelta
+    from app.models import LevelChange, SectionSupport
+    with Session(engine) as s:
+        sup = s.get(SectionSupport, section_id)
+        if sup.pending_since:
+            sup.pending_since -= timedelta(days=1)
+        for row in s.exec(select(LevelChange).where(LevelChange.section_id == section_id)):
+            row.created_at -= timedelta(days=1)
+            s.add(row)
+        s.add(sup)
+        s.commit()
+
+
+def visit(client, section_id):
+    return client.get(f"/api/sections/{section_id}/study").json()["support"]
 
 
 def start(client, section_id, index=0, exam=False):
@@ -47,7 +74,7 @@ def test_upload_goes_straight_to_sections_all_at_level_1(setup):
     _, _, doc, _ = setup
     assert doc["title"] == "Κεφάλαιο 3: Διάστημα εμπιστοσύνης"
     assert {s["level"] for s in doc["sections"]} == {1}
-    assert not any(s["has_proposal"] for s in doc["sections"])
+    assert all("has_proposal" not in s for s in doc["sections"])
     assert "suggestion" not in doc
 
 
@@ -63,8 +90,9 @@ def test_screens_are_not_read_aloud_by_themselves_by_default(client):
     assert settings["readAloud"] is True and settings["autoRead"] is False
 
 
-def test_known_concepts_are_offered_never_applied(client, engine):
-    """A new chapter whose concepts are already known: a proposal with an explanation, no change."""
+def test_known_concepts_start_one_step_up_by_themselves(client, engine):
+    """A new chapter whose concepts are already known: never asked, one step (1 -> 2) at the first visit,
+    explained in plain words. Nothing changes on upload."""
     course = client.post("/api/courses", json={"name": "Στατιστική", "icon": "chart"}).json()
     with Session(engine) as s:
         for concept in ("διάστημα εμπιστοσύνης", "επίπεδο εμπιστοσύνης"):
@@ -72,11 +100,15 @@ def test_known_concepts_are_offered_never_applied(client, engine):
         s.commit()
     doc = client.post(f"/api/courses/{course['id']}/documents", files={"file": ("k3.pdf", PDF, "application/pdf")}).json()
     sections = {s["number"]: s for s in doc["sections"]}
-    assert {s["level"] for s in doc["sections"]} == {1}  # nothing applied silently
-    support = client.get(f"/api/sections/{sections['3.2']['id']}/support").json()
-    assert support["proposal"]["reason"] == "known_start" and support["proposal"]["to_level"] == 2
-    assert "Ξέρεις ήδη" in support["proposal"]["message"]
-    assert not sections["3.4"]["has_proposal"]  # 3.4 also needs "μέγεθος δείγματος", not known yet
+    assert {s["level"] for s in doc["sections"]} == {1}  # nothing applied on upload
+    assert "Θες" not in doc["known_start"]["message"] and "Ξέρεις ήδη" in doc["known_start"]["message"]
+    assert pending(engine, sections["3.2"]["id"]) == (2, "known_start")
+    assert pending(engine, sections["3.4"]["id"]) == (None, None)  # 3.4 also needs "μέγεθος δείγματος"
+    assert visit(client, sections["3.2"]["id"])["level"] == 1  # the evidence is from today: not yet
+    a_day_later(engine, sections["3.2"]["id"])
+    support = visit(client, sections["3.2"]["id"])
+    assert support["level"] == 2 and support["change"]["reason"] == "known_start"
+    assert "Ξέρεις" not in support["change"]["message"] and "Θες" not in support["change"]["message"]
     assert (doc["concepts_known"], doc["concepts_total"]) == (2, 6)
 
 
@@ -220,47 +252,55 @@ def test_pick_needs_step_3(setup):
     assert client.post(f"/api/attempts/{attempt}/pick", json={"sentence": 0}).status_code == 409
 
 
-# --- fading per section, always with a yes -----------------------------------------------
+# --- fading per section, automatic, one step, on a new day -----------------------------------------------
 
-def test_fading_is_per_section(setup, rules_engine):
+def test_fading_is_per_section(setup, rules_engine, engine):
     client, _, _, sections = setup
     answer_right(client, sections["3.1"], 0)
     answer_right(client, sections["3.1"], 1)
     answer_right(client, sections["3.2"], 0)  # 3 successes, but in two sections
-    assert client.get(f"/api/sections/{sections['3.1']}/support").json()["proposal"] is None
-    result = answer_right(client, sections["3.1"], 0)
-    assert result["proposal"]["reason"] == "fading_up" and result["proposal"]["to_level"] == 2
-    assert client.get(f"/api/sections/{sections['3.2']}/support").json()["proposal"] is None
+    assert pending(engine, sections["3.1"]) == (None, None)
+    answer_right(client, sections["3.1"], 0)
+    assert pending(engine, sections["3.1"]) == (2, "rules_up")
+    assert pending(engine, sections["3.2"]) == (None, None)
 
 
-def test_no_level_change_without_a_yes(setup, rules_engine):
+def test_a_change_waits_for_the_next_visit_on_a_new_day(setup, rules_engine, engine):
+    """Never during a visit, never on the same day: applied at the start of the next visit on a later day,
+    one step, with a calm explanation. The student is never asked."""
     client, _, _, sections = setup
     for i in (0, 1, 0):
         answer_right(client, sections["3.1"], i)
-    assert client.get(f"/api/sections/{sections['3.1']}/support").json()["level"] == 1
-    after = client.post(f"/api/sections/{sections['3.1']}/level", json={"level": 2, "reason": "proposal"}).json()
-    assert after["level"] == 2 and after["proposal"] is None
+    assert visit(client, sections["3.1"])["level"] == 1  # same day: still 1
+    a_day_later(engine, sections["3.1"])
+    support = visit(client, sections["3.1"])
+    assert support["level"] == 2 and support["change"]["from_level"] == 1 and support["change"]["to_level"] == 2
+    assert "Θες" not in support["change"]["message"]
+    assert visit(client, sections["3.1"])["change"]["to_level"] == 2  # the note stays for the day
 
 
-def test_declining_starts_counting_again(setup, rules_engine):
+def test_the_student_cannot_choose_or_decline(setup):
     client, _, _, sections = setup
-    for i in (0, 1, 0):
-        answer_right(client, sections["3.1"], i)
-    declined = client.post(f"/api/sections/{sections['3.1']}/proposal/decline").json()
-    assert declined["level"] == 1 and declined["proposal"] is None
-    assert answer_right(client, sections["3.1"], 1)["proposal"] is None
+    manual = client.post(f"/api/sections/{sections['3.1']}/level", json={"level": 2, "reason": "manual"})
+    assert manual.status_code == 403
+    assert client.post(f"/api/sections/{sections['3.1']}/level", json={"level": 2, "reason": "demo"}).status_code == 403
+    assert client.post(f"/api/sections/{sections['3.1']}/proposal/decline").status_code in (404, 405)
+    assert "proposal" not in client.get(f"/api/sections/{sections['3.1']}/support").json()
 
 
-def test_easy_text_used_often_brings_a_proposal_not_a_change(setup):
+def test_easy_text_used_often_brings_more_support_the_next_day(setup, engine):
     client, _, _, sections = setup
     set_level(client, sections["3.3"], 4)
     support = None
     for used in (True, False, True):
-        visit = client.post(f"/api/sections/{sections['3.3']}/visits").json()["visit_id"]
+        visit_id = client.post(f"/api/sections/{sections['3.3']}/visits").json()["visit_id"]
         if used:
-            support = client.post(f"/api/visits/{visit}/easy").json()
-    assert support["level"] == 4
-    assert support["proposal"]["reason"] == "easy_use" and support["proposal"]["to_level"] == 2
+            support = client.post(f"/api/visits/{visit_id}/easy").json()
+    assert support["level"] == 4  # not during the visit
+    assert pending(engine, sections["3.3"]) == (2, "easy_use")
+    a_day_later(engine, sections["3.3"])
+    after = visit(client, sections["3.3"])
+    assert after["level"] == 2 and after["change"]["reason"] == "easy_use"
 
 
 def test_settings_never_change_with_the_level(setup):
@@ -299,7 +339,7 @@ def test_exam_practice_only_at_level_4_no_help_no_level_change(setup):
     assert data["exam"] and q["mode"] == "open"
     assert client.post(f"/api/attempts/{attempt}/hint").status_code == 409
     r = client.post(f"/api/attempts/{attempt}/answer", json={"text": "μικραίνει"}).json()
-    assert r["proposal"] is None and r["new_milestones"][0]["key"] == "first_exam"
+    assert "proposal" not in r and r["new_milestones"][0]["key"] == "first_exam"
 
 
 # --- milestones, progress, supporter -----------------------------------------------------
@@ -389,32 +429,34 @@ def test_after_the_key_point_is_shown_only_the_self_check_is_accepted(setup):
     assert done.status_code == 200 and done.json()["done"] is True
 
 
-def test_bkt_proposes_less_support_when_every_concept_is_known(setup, engine):
+def test_bkt_less_support_when_every_concept_is_known(setup, engine):
     client, course, _, sections = setup
     set_level(client, sections["3.4"], 2)
     with Session(engine) as s:  # "επίπεδο εμπιστοσύνης" known from an earlier chapter
         s.add(ConceptMastery(course_id=course["id"], concept="επίπεδο εμπιστοσύνης", p_known=0.97, observations=6))
         s.commit()
-    first = None
     for _ in range(3):  # "μέγεθος δείγματος", right without help each time
-        first = answer_right(client, sections["3.4"], 0)
-        if first["proposal"]:
+        answer_right(client, sections["3.4"], 0)
+        if pending(engine, sections["3.4"])[0]:
             break
-    assert first["proposal"]["reason"] == "known_up" and first["proposal"]["to_level"] == 4
-    assert client.get(f"/api/sections/{sections['3.4']}/support").json()["level"] == 2  # still a proposal
+    assert pending(engine, sections["3.4"]) == (4, "bkt_up")
+    assert visit(client, sections["3.4"])["level"] == 2  # still today
+    a_day_later(engine, sections["3.4"])
+    assert visit(client, sections["3.4"])["level"] == 4
 
 
-def test_bkt_proposes_more_support_only_after_enough_answers(setup):
+def test_bkt_more_support_only_after_enough_answers(setup, engine):
     client, _, _, sections = setup
     set_level(client, sections["3.4"], 2)
-    results = []
+    seen = []
     for _ in range(2):
         _, q, attempt = start(client, sections["3.4"], 0)
         wrong = next(o for o in q["options"] if o["id"] != 0)
         client.post(f"/api/attempts/{attempt}/answer", json={"option_id": wrong["id"]})
-        results.append(client.post(f"/api/attempts/{attempt}/explain").json())
-    assert results[0]["proposal"] is None  # one answer is not enough
-    assert results[1]["proposal"]["reason"] == "concept_down" and results[1]["proposal"]["to_level"] == 1
+        client.post(f"/api/attempts/{attempt}/explain")
+        seen.append(pending(engine, sections["3.4"]))
+    assert seen[0] == (None, None)  # one answer is not enough
+    assert seen[1][0] == 1 and seen[1][1] in ("bkt_down", "hints_down")
 
 
 def test_students_never_get_probabilities(setup):

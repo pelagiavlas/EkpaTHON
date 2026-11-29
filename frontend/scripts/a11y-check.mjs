@@ -142,7 +142,8 @@ async function api(path, method = "GET", body) {
   return r.status === 204 ? null : r.json();
 }
 
-const setLevel = (sectionId, level) => api(`/sections/${sectionId}/level`, "POST", { level, reason: "manual" });
+// Only for the checks (demo): the student never chooses a level; "manual" answers 403.
+const setLevel = (sectionId, level) => api(`/sections/${sectionId}/level?demo=true`, "POST", { level, reason: "demo" });
 
 /** A wrong answer earlier today (in another section), so the next one offers «Πάμε να το δούμε μαζί». */
 async function wrongAnswerToday(sectionId) {
@@ -247,13 +248,11 @@ async function run(theme, device) {
   const chapterId = page.url().split("/").pop();
   const chapter = await api(`/documents/${chapterId}`);
   const sec = Object.fromEntries(chapter.sections.map((s) => [s.number, s.id]));
-  // A new chapter whose concepts are known: an offer that names them, the student decides.
+  // A new chapter whose concepts are known: information that names them. Nothing to answer.
   if (chapter.known_start) {
     const offer = page.getByText(chapter.known_start.message);
-    if (!(await offer.isVisible().catch(() => false))) problems.push(`[${device}/${theme}] chapter: η πρόταση «Ξέρεις ήδη…» δεν φαίνεται`);
-    for (const label of ["Ναι, με λιγότερη υποστήριξη", "Όχι, κράτα το όπως είναι"]) {
-      if (!(await page.getByRole("button", { name: label }).count())) problems.push(`[${device}/${theme}] chapter: λείπει το κουμπί «${label}»`);
-    }
+    if (!(await offer.isVisible().catch(() => false))) problems.push(`[${device}/${theme}] chapter: το «Ξέρεις ήδη…» δεν φαίνεται`);
+    if (await page.getByRole("button", { name: /Ναι, με λιγότερη|Όχι, κράτα/ }).count()) problems.push(`[${device}/${theme}] chapter: ζητά από τον φοιτητή να διαλέξει επίπεδο`);
   }
 
   // --- Level 1 (3.4): Easy-to-Read, explaining hints -------------------------------------------
@@ -288,15 +287,12 @@ async function run(theme, device) {
   await page.getByText("Σωστά. Το βρήκες.").waitFor();
   await check(page, "question-level1-answered", theme, device);
 
-  // --- Same topic (3.2): a proposal; the student says yes -------------------------------------
+  // --- Same topic (3.2): never a choice of level; a change made by itself is explained ---------
   await page.goto(`${BASE}/sections/${sec["3.2"]}`);
-  const yes = page.getByRole("button", { name: "Ναι, ας δοκιμάσω" });
-  await page.getByRole("link", { name: "Άλλαξε τρόπο μελέτης" }).waitFor();
-  if (await yes.isVisible().catch(() => false)) {
-    await check(page, "study-same-topic-proposal", theme, device);
-    await yes.click();
-    await page.locator(".level", { hasText: "Με λιγότερη υποστήριξη" }).first().waitFor();
-  }
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  if (await page.getByRole("link", { name: "Άλλαξε τρόπο μελέτης" }).count()) problems.push(`[${device}/${theme}] study: ο φοιτητής μπορεί να αλλάξει επίπεδο`);
+  if (await page.getByRole("button", { name: /Ναι, ας δοκιμάσω|Όχι τώρα/ }).count()) problems.push(`[${device}/${theme}] study: ερώτηση για αλλαγή επιπέδου`);
+  if (await page.getByText(/την προηγούμενη φορά|σε προηγούμενο κεφάλαιο/).count()) await check(page, "study-level-change-note", theme, device);
   await setLevel(sec["3.2"], 4);
   await page.reload();
   await check(page, "study-level4-original-first", theme, device);
@@ -341,8 +337,8 @@ async function run(theme, device) {
   await page.getByRole("button", { name: "Θέλω να συνεχίσω" }).click();
 
   await go("/help", "help");
-  const call = page.getByRole("link", { name: "Κάλεσε το 116111" });
-  if ((await call.getAttribute("href").catch(() => null)) !== "tel:116111") problems.push(`[${device}/${theme}] help: λείπει το «Κάλεσε» για το 116111`);
+  if ((await page.getByRole("link", { name: "κάλεσε το 112" }).getAttribute("href").catch(() => null)) !== "tel:112") problems.push(`[${device}/${theme}] help: λείπει το 112`);
+  if (!(await page.getByText("Υπηρεσία Ψυχολογικής Συμβουλευτικής ΕΚΠΑ").count())) problems.push(`[${device}/${theme}] help: λείπει η Ψυχολογική Συμβουλευτική`);
 
   // --- Step 7: the review queue (a supporter) and «Απαντήσεις από ανθρώπους» on «Σήμερα» --------
   const reviewer = await api("/supporters", "POST", { name: "Ελεγκτής" });
@@ -418,7 +414,7 @@ async function run(theme, device) {
   await page.getByRole("button", { name: "Ξεκίνα" }).click();
   await page.getByLabel("Η απάντησή σου").waitFor();
   await check(page, "exam-question", theme, device);
-  await go(`/sections/${sec["3.3"]}/level`, "change-level");
+  if ((await api(`/sections/${sec["3.3"]}/level`, "POST", { level: 1, reason: "manual" })).detail === undefined) problems.push("level: «manual» accepted");
 
   // --- Accessibility settings are the same at every support level ------------------------------
   const looks = [];
@@ -520,17 +516,41 @@ async function run(theme, device) {
   await check(page, "shared-course", theme, device);
   await api(`/supporters/${supporter.id}`, "DELETE");
 
-  // The chapter offer, answered: the choice is said and focus stays on the page.
-  const fresh = await fetch(`${BASE}/api/courses/${stats.id}/documents`, {
-    method: "POST", body: (() => { const f = new FormData(); f.append("file", new Blob([readFileSync(PDF)], { type: "application/pdf" }), "k3.pdf"); return f; })(),
-  }).then((r) => r.json());
-  if (fresh.known_start) {
-    await page.goto(`${BASE}/chapters/${fresh.id}`);
-    await page.getByRole("button", { name: "Όχι, κράτα το όπως είναι" }).click();
-    await page.getByText("Εντάξει. Ο τρόπος μελέτης μένει όπως είναι.").waitFor();
-    await focusLost("chapter «Όχι, κράτα το όπως είναι»");
-    await check(page, "chapter-known-start-no", theme, device);
+  // «Ρώτα κάποιον» and the student community (demo only): pseudonym, moderation before anyone sees a post.
+  await go("/forum?demo=1", "ask-someone-demo");
+  await page.getByRole("link", { name: "Πήγαινε στην Κοινότητα" }).click();
+  await page.getByRole("heading", { level: 1, name: "Κοινότητα φοιτητών" }).waitFor();
+  await check(page, "community-welcome", theme, device);
+  await page.getByRole("button", { name: "Συμφωνώ με τους κανόνες και μπαίνω" }).click();
+  await page.getByText("Το ψευδώνυμο θέλει").waitFor();
+  await check(page, "community-pseudonym-error", theme, device);
+  await page.getByRole("button", { name: "Πεύκο", exact: true }).click();
+  await page.getByRole("button", { name: "Συμφωνώ με τους κανόνες και μπαίνω" }).click();
+  await page.getByRole("heading", { name: "Αναρτήσεις" }).waitFor();
+  await check(page, "community-list", theme, device);
+  await page.getByRole("button", { name: "Νέα ανάρτηση" }).click();
+  await page.getByLabel("Τι θέλεις να γράψεις στην κοινότητα;").fill("Ψάχνω συμφοιτητές για διάβασμα. Αν θες, πάρε με στο 6912345678.");
+  await page.getByRole("button", { name: "Στείλε για έγκριση" }).click();
+  await page.getByText("Σίγουρα θες να το μοιραστείς;").waitFor();
+  await check(page, "community-contact-warning", theme, device);
+  await page.getByRole("button", { name: "Ναι, μοιράσου το" }).click();
+  await page.getByRole("status").getByText("Στάλθηκε για έγκριση").waitFor();
+  await check(page, "community-sent", theme, device);
+  await go("/community/milestone", "milestone-choose");
+  await go("/community/moderate", "community-moderation");
+  const approve = page.getByRole("button", { name: /^Εγκρίνω/ }).first();
+  if (await approve.isVisible().catch(() => false)) {
+    await approve.click();
+    await page.getByText("Εγκρίθηκε.").waitFor();
+    await check(page, "community-moderation-approved", theme, device);
   }
+  await page.goto(`${BASE}/?demo=0`);
+  await page.waitForFunction(() => sessionStorage.getItem("studybuddy-demo") === null);
+  await go("/forum", "ask-someone");
+  if (await page.getByRole("link", { name: "Πήγαινε στην Κοινότητα" }).count()) problems.push(`[${device}/${theme}] «Κοινότητα» outside demo`);
+  const off = await fetch(`${BASE}/api/community/posts`);
+  if (off.status !== 403) problems.push(`[${device}/${theme}] /api/community/posts answered ${off.status} outside demo`);
+
   await go("/nothing-here", "not-found");
 
   await browser.close();

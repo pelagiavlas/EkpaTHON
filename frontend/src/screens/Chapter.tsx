@@ -1,41 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, errorText } from "../api";
+import { api } from "../api";
 import { BookOpen, ChevronRight, CircleCheck } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { LevelSteps, Loading, Notice } from "../components/common";
 import type { Chapter } from "../types";
 import { useLoad } from "../useLoad";
-import { announce } from "../announce";
 
 export function sectionLabel(s: { number: string | null; title: string }) {
   return s.number ? `${s.number} ${s.title}` : s.title;
 }
 
-/** A new chapter whose concepts the student already knows: one question for the chapter.
- *  Nothing changes until the student answers. */
-function KnownStart({ chapter, answered }: { chapter: Chapter; answered: (c: Chapter, said: string) => void }) {
-  const [error, setError] = useState<string | null>(null);
+/** A new chapter whose concepts the student already knows: information, not a question.
+ *  Those sections start one step lighter by themselves; if it gets hard, help comes back by itself. */
+function KnownStart({ chapter }: { chapter: Chapter }) {
   if (!chapter.known_start) return null;
-  const answer = async (accept: boolean) => {
-    try {
-      const updated = await api.post<Chapter>(`/documents/${chapter.id}/known-start`, { accept });
-      answered(updated, accept
-        ? "Εντάξει. Αυτές οι ενότητες ξεκινούν με λιγότερη υποστήριξη. Μπορείς να το αλλάξεις όποτε θέλεις."
-        : "Εντάξει. Ο τρόπος μελέτης μένει όπως είναι.");
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
   return (
     <Notice tone="success" icon={CircleCheck}>
       <p>{chapter.known_start.message}</p>
-      <p>Εσύ αποφασίζεις. Μπορείς να το αλλάξεις και αργότερα σε κάθε ενότητα.</p>
-      {error && <p className="field-error" role="alert">{error}</p>}
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => answer(true)}>Ναι, με λιγότερη υποστήριξη</button>
-        <button type="button" className="btn" onClick={() => answer(false)}>Όχι, κράτα το όπως είναι</button>
-      </div>
+      <p>Τα γράμματα, τα χρώματα και ο ήχος μένουν όπως τα έχεις.</p>
     </Notice>
   );
 }
@@ -43,16 +26,7 @@ function KnownStart({ chapter, answered }: { chapter: Chapter; answered: (c: Cha
 export function ChapterScreen() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: chapter, error, setData } = useLoad<Chapter>(`/documents/${id}`);
-  const [said, setSaid] = useState<string | null>(null);
-  const saidRef = useRef<HTMLParagraphElement>(null);
-  // The buttons are gone after the answer: focus goes to what was decided (WCAG 2.4.3), which is also announced.
-  useEffect(() => {
-    if (said) {
-      saidRef.current?.focus();
-      announce(said);
-    }
-  }, [said]);
+  const { data: chapter, error } = useLoad<Chapter>(`/documents/${id}`);
 
   // Opened: no longer "Νέο υλικό".
   useEffect(() => {
@@ -70,9 +44,8 @@ export function ChapterScreen() {
       {chapter && (
         <>
           <p>Το κεφάλαιο έχει {chapter.sections.length} μικρές ενότητες. Κάθε ενότητα έχει τον δικό της τρόπο μελέτης.</p>
-          {said && <p ref={saidRef} tabIndex={-1} className="notice notice-success said">{said}</p>}
-          <KnownStart chapter={chapter} answered={(c, text) => { setData(c); setSaid(text); }} />
-          {chapter.concepts_known > 0 && !chapter.known_start && !said && (
+          <KnownStart chapter={chapter} />
+          {chapter.concepts_known > 0 && !chapter.known_start && (
             <Notice tone="success" icon={CircleCheck}>
               <p>Ξέρεις ήδη {chapter.concepts_known} από τις {chapter.concepts_total} έννοιες αυτού του κεφαλαίου.</p>
             </Notice>
@@ -85,7 +58,6 @@ export function ChapterScreen() {
                   <span className="card-body">
                     <span className="card-title">{sectionLabel(s)}</span>
                     <LevelSteps level={s.level} compact />
-                    {s.has_proposal && <span className="badge">Έχεις πρόταση</span>}
                   </span>
                   <ChevronRight aria-hidden="true" />
                 </Link>

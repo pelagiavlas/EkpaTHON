@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, MessageCircle, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Info, PenLine, Sparkles } from "lucide-react";
-import { api, errorText } from "../api";
+import { MessageCircle, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Info, PenLine, Sparkles } from "lucide-react";
+import { api } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, paginate, visibleBlocks } from "../components/Blocks";
 import { LEVEL_ORDER, LevelSteps, LEVELS, Loading, Notice } from "../components/common";
-import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
-import { LevelChoice } from "./Course";
+import { LevelChangeNote, MilestoneNotes, OriginalText } from "../components/Support";
 import { sectionLabel } from "./Chapter";
 import { ReviewLabel } from "./Feedback";
 import { StudyBreaks } from "../components/Breaks";
@@ -50,7 +49,10 @@ function StudySection({ id }: { id: string }) {
   const firstRender = useRef(true);
 
   useEffect(() => {
-    if (data && !support) setSupport(data.support);
+    if (data && !support) {
+      setSupport(data.support);
+      setMilestones(data.support.new_milestones ?? []); // e.g. the first time «Αυτόνομα», on the day it applies
+    }
   }, [data, support]);
 
   useEffect(() => {
@@ -83,9 +85,11 @@ function StudySection({ id }: { id: string }) {
   const switchMode = (next: "easy" | "original") => {
     setMode(next);
     setPage(0);
-    // Opening the Easy-to-Read text at levels 3-4 is noted: used often, it brings a proposal (never a change).
+    // Opening the Smart text when autonomous is noted: used often, more support comes back by itself the next day.
     if (next === "easy" && realLevel >= 3 && preview === null && visitId.current) {
-      api.post<Support>(`/visits/${visitId.current}/easy`).then(setSupport).catch(() => undefined);
+      api.post<Support>(`/visits/${visitId.current}/easy`)
+        .then((s) => setSupport((old) => ({ ...s, change: s.change ?? old?.change ?? null })))
+        .catch(() => undefined);
     }
   };
 
@@ -112,19 +116,9 @@ function StudySection({ id }: { id: string }) {
           <ReviewLabel review={data.review} />
           <div className="level-row">
             <LevelSteps level={realLevel} compact />
-            <Link className="text-link" to={`/sections/${id}/level`}>Άλλαξε τρόπο μελέτης</Link>
           </div>
 
-          {preview === null && (
-            <SectionProposal
-              support={support}
-              onDone={(s) => {
-                setSupport(s);
-                setMode(null);
-                setMilestones(s.new_milestones);
-              }}
-            />
-          )}
+          {preview === null && <LevelChangeNote support={support} />}
           <MilestoneNotes items={milestones} />
 
           {demo && <LevelPreview value={preview} real={realLevel} onChange={(l) => { setPreview(l); setMode(null); setPage(0); }} />}
@@ -232,37 +226,5 @@ function LevelPreview({ value, real, onChange }: { value: number | null; real: n
         </Notice>
       )}
     </section>
-  );
-}
-
-export function ChangeLevel() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { data: support } = useLoad<Support>(`/sections/${id}/support`);
-  const [level, setLevel] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const chosen = level ?? support?.level ?? 1;
-
-  const save = async () => {
-    try {
-      await api.post(`/sections/${id}/level`, { level: chosen, reason: "manual" });
-      navigate(`/sections/${id}`);
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
-
-  return (
-    <Screen title="Άλλαξε τρόπο μελέτης" back={`/sections/${id}`}>
-      <p>Η αλλαγή ισχύει μόνο για αυτή την ενότητα. Τα γράμματα, τα χρώματα και ο ήχος μένουν όπως τα έχεις.</p>
-      {support && <LevelChoice value={chosen} onChange={setLevel} />}
-      {error && <Notice tone="error" live>{error}</Notice>}
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={save} disabled={!support}>
-          <Check aria-hidden="true" />
-          Αποθήκευση
-        </button>
-      </div>
-    </Screen>
   );
 }

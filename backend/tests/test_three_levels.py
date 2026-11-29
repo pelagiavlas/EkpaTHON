@@ -28,37 +28,44 @@ def test_there_are_three_ways_to_study():
 
 
 def test_the_old_level_cannot_be_chosen(client, sections):
-    r = client.post(f"/api/sections/{sections['3.4']}/level", json={"level": 3, "reason": "manual"})
+    r = client.post(f"/api/sections/{sections['3.4']}/level", params={"demo": True}, json={"level": 3, "reason": "demo"})
     assert r.status_code == 422
 
 
-def test_less_support_after_level_2_is_autonomous(client, sections, rules_engine):
-    client.post(f"/api/sections/{sections['3.1']}/level", json={"level": 2, "reason": "manual"})
+def _pending(engine, section_id):
+    with Session(engine) as s:
+        sup = s.get(SectionSupport, section_id)
+        return sup.proposal_to, sup.proposal_reason
+
+
+def test_less_support_after_level_2_is_autonomous(client, sections, rules_engine, engine):
+    client.post(f"/api/sections/{sections['3.1']}/level", params={"demo": True}, json={"level": 2, "reason": "demo"})
     last = None
     for i in (0, 1, 0):
         data = client.get(f"/api/sections/{sections['3.1']}/questions").json()
         attempt = client.post(f"/api/questions/{data['questions'][i]['id']}/attempts").json()["attempt_id"]
         last = client.post(f"/api/attempts/{attempt}/answer", json={"option_id": 0}).json()
-    assert last["proposal"]["reason"] == "fading_up" and last["proposal"]["to_level"] == 4
+    assert "proposal" not in last
+    assert _pending(engine, sections["3.1"]) == (4, "rules_up")
 
 
-def test_easy_text_used_often_when_autonomous_offers_level_2(client, sections):
-    client.post(f"/api/sections/{sections['3.3']}/level", json={"level": 4, "reason": "manual"})
+def test_easy_text_used_often_when_autonomous_brings_level_2(client, sections, engine):
+    client.post(f"/api/sections/{sections['3.3']}/level", params={"demo": True}, json={"level": 4, "reason": "demo"})
     support = None
     for used in (True, False, True):
         visit = client.post(f"/api/sections/{sections['3.3']}/visits").json()["visit_id"]
         if used:
             support = client.post(f"/api/visits/{visit}/easy").json()
-    assert support["proposal"]["reason"] == "easy_use" and support["proposal"]["to_level"] == 2
+    assert support["level"] == 4 and _pending(engine, sections["3.3"]) == (2, "easy_use")
 
 
 def test_the_strategy_question_is_asked_at_level_2(client, sections):
-    client.post(f"/api/sections/{sections['3.4']}/level", json={"level": 2, "reason": "manual"})
+    client.post(f"/api/sections/{sections['3.4']}/level", params={"demo": True}, json={"level": 2, "reason": "demo"})
     assert client.get(f"/api/sections/{sections['3.4']}/questions").json()["ask_strategy"] is True
 
 
 def test_no_milestone_for_the_old_level(client, sections):
-    r = client.post(f"/api/sections/{sections['3.4']}/level", json={"level": 4, "reason": "manual"}).json()
+    r = client.post(f"/api/sections/{sections['3.4']}/level", params={"demo": True}, json={"level": 4, "reason": "demo"}).json()
     assert [m["key"] for m in r["new_milestones"]] == ["first_level4"]
 
 

@@ -27,8 +27,10 @@ from app.ekpa import service as ekpa
 from app.ekpa.clock import demo_day
 from app.ekpa.mock import MockEkpaProvider
 from app.ekpa.schedule import Slot, parse_time
+from app.forum.sharing import SHARE_TEXT
 from app.learning import service
 from app.models import (
+    CommunityPost,
     Attempt, ClassConfirmation, ConceptMastery, Course, SyllabusUnit, Document, LevelChange, Milestone, Profile, Section, SectionSupport, StrategyNote,
 )
 from app.schemas import Settings
@@ -144,6 +146,27 @@ def confirm_past_classes(session: Session, provider: MockEkpaProvider, taught_un
     session.flush()
 
 
+def seed_community(session: Session) -> None:
+    """«Κοινότητα» (demo only): simulated, approved posts with pseudonyms, and one that waits for the moderator."""
+    def post(pseudonym, text, days_ago, hour, kind="post", parent=None, status="approved"):
+        row = CommunityPost(pseudonym=pseudonym, text=text, kind=kind, parent_id=parent.id if parent else None,
+                        status=status, created_at=at(days_ago, hour), simulated=True)
+        session.add(row)
+        session.flush()
+        return row
+
+    exams = post("Ανεμώνη", "Πώς οργανώνεις το διάβασμα πριν τις εξετάσεις;", 3, 18)
+    post("Κουκουβάγια", "Χωρίζω την ύλη σε μικρά κομμάτια. Κάθε μέρα διαβάζω ένα κομμάτι και κάνω τις ερωτήσεις του.",
+         3, 20, kind="reply", parent=exams)
+    post("Πεύκο", "Εμένα με βοηθά να ακούω πρώτα το κείμενο και μετά να το διαβάζω. Κάνω και ένα διάλειμμα κάθε μισή ώρα.",
+         2, 9, kind="reply", parent=exams)
+    post("Θαλασσινή", "Ξέρει κανείς αν η βιβλιοθήκη έχει ήσυχο χώρο για διάβασμα το απόγευμα;", 2, 17)
+    post("Νυχτοπούλι", SHARE_TEXT["first_no_help"], 1, 21, kind="milestone")
+    post("Πεύκο", "Σήμερα δεν κατάλαβα κάτι στο μάθημα και ρώτησα μετά τον διδάσκοντα. Μου το εξήγησε ξανά με ένα παράδειγμα.",
+         1, 14)
+    post("Κουκουβάγια", "Έχει κανείς σημειώσεις για το 2ο κεφάλαιο της Στατιστικής;", 0, 9, status="pending")
+
+
 def seed(session: Session) -> None:
     profile = session.get(Profile, 1) or Profile(id=1)
     profile.settings_json = Settings(onboarded=True).model_dump_json()
@@ -176,6 +199,7 @@ def seed(session: Session) -> None:
     confirm_past_classes(session, provider, {stats.id: "3.3", psych.id: "2.1"})
     # Last: the teacher's new PDFs, analysed like uploads (BKT already knows the earlier concepts).
     ekpa.sync_documents(session, provider)
+    seed_community(session)  # «Κοινότητα φοιτητών»: shown only in demo mode
     session.commit()
 
 

@@ -38,13 +38,13 @@ export const questionRoutes = {
   "GET /sections/1/study": {
     id: 1, number: "3.4", title: "Η επίδραση του μεγέθους", document_id: 1, document_title: "Κεφάλαιο 3",
     course_id: 1, course_name: "Στατιστική", position: 4, total: 4, prev_id: null, next_id: null, demo: false,
-    support: { section_id: 1, level: 2, proposal: null }, original: ["Το πρωτότυπο."],
+    support: { section_id: 1, level: 2, level_name: "Με λιγότερη υποστήριξη", change: null, new_milestones: [] }, original: ["Το πρωτότυπο."],
     easy: { blocks: [{ type: "text", text: "Ρωτάμε πολλούς ανθρώπους." }], glossary: [], source: "fixture" },
     review: { status: "reviewed", label: "Ελέγχθηκε από άνθρωπο." },
   },
   "POST /questions/5/attempts": { attempt_id: 9, new_milestones: [] },
   "POST /attempts/9/answer": {
     outcome: "self_check", message: "Αυτό είναι το βασικό σημείο. Είναι κοντά σε αυτό που έγραψες;",
-    key_point: "Το διάστημα μικραίνει.", done: false, proposal: null, new_milestones: [],
+    key_point: "Το διάστημα μικραίνει.", done: false, new_milestones: [],
   },
 };

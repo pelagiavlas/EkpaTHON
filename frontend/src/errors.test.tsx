@@ -57,7 +57,7 @@ describe("errors are shown and linked (WCAG 3.3.1, 3.3.3)", () => {
       ...questionRoutes,
       "GET /sections/1/questions": { ...questionRoutes["GET /sections/1/questions"], ask_strategy: true },
       "POST /attempts/9/answer": { outcome: "correct", message: "Σωστά. Το βρήκες.", key_point: "Μικραίνει.", done: true,
-        proposal: null, new_milestones: [] },
+        new_milestones: [] },
       "POST /courses/1/strategy": OFFLINE,
     });
     const { QuestionsScreen } = await import("./screens/Questions");
