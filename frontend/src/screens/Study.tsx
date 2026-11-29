@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, Info, PenLine, Sparkles } from "lucide-react";
-import { api, errorText } from "../api";
+import { useNavigate, useParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, CircleHelp, Eye, FileText, PenLine, Sparkles } from "lucide-react";
+import { api } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, paginate, visibleBlocks } from "../components/Blocks";
 import { LevelSteps, LEVELS, Loading, Notice } from "../components/common";
-import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
-import { LevelChoice } from "./Course";
+import { LevelChangeNote, MilestoneNotes, OriginalText } from "../components/Support";
+import { ReportButton, ReviewLabel } from "../components/Review";
+import { WordHelp } from "../components/Words";
 import { sectionLabel } from "./Chapter";
 import { useSettings } from "../settings";
 import type { Milestone, Study, Support } from "../types";
@@ -41,13 +42,17 @@ function StudySection({ id }: { id: string }) {
   const [mode, setMode] = useState<"easy" | "original" | null>(null);
   const [page, setPage] = useState(0);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [picking, setPicking] = useState(false);
   const visitId = useRef<number | null>(null);
   const visitStarted = useRef(false);
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
   useEffect(() => {
-    if (data && !support) setSupport(data.support);
+    if (data && !support) {
+      setSupport(data.support);
+      setMilestones(data.support.new_milestones);
+    }
   }, [data, support]);
 
   useEffect(() => {
@@ -80,7 +85,7 @@ function StudySection({ id }: { id: string }) {
   const switchMode = (next: "easy" | "original") => {
     setMode(next);
     setPage(0);
-    // Opening the Easy-to-Read text at levels 3-4 is noted: used often, it brings a proposal (never a change).
+    // Opening the Easy-to-Read text at levels 3-4 is noted: used often, it brings more support at a later visit.
     if (next === "easy" && realLevel >= 3 && preview === null && visitId.current) {
       api.post<Support>(`/visits/${visitId.current}/easy`).then(setSupport).catch(() => undefined);
     }
@@ -108,19 +113,9 @@ function StudySection({ id }: { id: string }) {
           </p>
           <div className="level-row">
             <LevelSteps level={realLevel} compact />
-            <Link className="text-link" to={`/sections/${id}/level`}>Άλλαξε τρόπο μελέτης</Link>
           </div>
 
-          {preview === null && (
-            <SectionProposal
-              support={support}
-              onDone={(s) => {
-                setSupport(s);
-                setMode(null);
-                setMilestones(s.new_milestones);
-              }}
-            />
-          )}
+          {preview === null && <LevelChangeNote support={support} />}
           <MilestoneNotes items={milestones} />
 
           {demo && <LevelPreview value={preview} real={realLevel} onChange={(l) => { setPreview(l); setMode(null); setPage(0); }} />}
@@ -137,17 +132,14 @@ function StudySection({ id }: { id: string }) {
             </button>
           </div>
 
-          {shown === "easy" ? (
+          {picking ? null : shown === "easy" ? (
             <section aria-labelledby="page-title">
-              {data.easy.source === "rules" && (
-                <Notice icon={Info}>
-                  <p>Αυτό το κείμενο απλοποιήθηκε αυτόματα. Αν κάτι δεν είναι καθαρό, δες το πρωτότυπο.</p>
-                </Notice>
-              )}
+              <ReviewLabel status={data.review_status} by={data.reviewed_by} />
               <h2 id="page-title" ref={pageHeading} tabIndex={-1} className="page-title">
                 Μέρος {safePage + 1} από {pages.length}
               </h2>
               <EasyBlocks blocks={pageBlocks} glossary={data.easy.glossary} offset={offset} termMode={easyView.termMode} />
+              <ReportButton key={`${safePage}-${shown}`} sectionId={data.id} blocks={pageBlocks} offset={offset} />
             </section>
           ) : (
             <section aria-labelledby="page-title" className="original">
@@ -157,6 +149,16 @@ function StudySection({ id }: { id: string }) {
               <OriginalText paragraphs={data.original} />
             </section>
           )}
+
+          <WordHelp
+            key={`${shown}-${safePage}`}
+            sectionId={data.id}
+            picking={picking}
+            setPicking={setPicking}
+            paragraphs={shown === "easy"
+              ? pageBlocks.map((b) => (b.type === "formula" ? "" : b.text)).filter(Boolean)
+              : data.original}
+          />
 
           {data.easy.glossary.length > 0 && view.glossary !== "none" && (
             <details className="glossary">
@@ -222,37 +224,5 @@ function LevelPreview({ value, real, onChange }: { value: number | null; real: n
         </Notice>
       )}
     </section>
-  );
-}
-
-export function ChangeLevel() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const { data: support } = useLoad<Support>(`/sections/${id}/support`);
-  const [level, setLevel] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const chosen = level ?? support?.level ?? 1;
-
-  const save = async () => {
-    try {
-      await api.post(`/sections/${id}/level`, { level: chosen, reason: "manual" });
-      navigate(`/sections/${id}`);
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
-
-  return (
-    <Screen title="Άλλαξε τρόπο μελέτης" back={`/sections/${id}`}>
-      <p>Η αλλαγή ισχύει μόνο για αυτή την ενότητα. Τα γράμματα, τα χρώματα και ο ήχος μένουν όπως τα έχεις.</p>
-      {support && <LevelChoice value={chosen} onChange={setLevel} />}
-      {error && <Notice tone="error" live>{error}</Notice>}
-      <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={save} disabled={!support}>
-          <Check aria-hidden="true" />
-          Αποθήκευση
-        </button>
-      </div>
-    </Screen>
   );
 }

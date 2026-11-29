@@ -17,7 +17,8 @@ export interface Milestone {
   created_at: string;
 }
 
-export interface Proposal {
+/** An automatic change of the support level, explained in plain words (on the day it happened). */
+export interface LevelChangeNotice {
   reason: string;
   from_level: number;
   to_level: number;
@@ -28,7 +29,7 @@ export interface Support {
   section_id: number;
   level: number;
   level_name: string;
-  proposal: Proposal | null;
+  change: LevelChangeNotice | null;
   new_milestones: Milestone[];
 }
 
@@ -37,7 +38,6 @@ export interface Course {
   name: string;
   icon: string;
   chapters: number;
-  proposals: number;
   from_eclass: boolean;
   teaching: string | null;
   studied: number;
@@ -52,7 +52,6 @@ export interface SectionSummary {
   title: string;
   level: number;
   level_name: string;
-  has_proposal: boolean;
 }
 
 export interface Chapter {
@@ -105,6 +104,8 @@ export interface Study {
   original: string[];
   easy: { blocks: Block[]; glossary: GlossaryEntry[]; source: string };
   demo: boolean;
+  review_status: "ai_draft" | "reviewed";
+  reviewed_by: string | null;
 }
 
 export interface Option {
@@ -157,7 +158,6 @@ export interface AnswerResult {
   message: string;
   key_point: string | null;
   done: boolean;
-  proposal: Proposal | null;
   new_milestones: Milestone[];
 }
 
@@ -193,6 +193,7 @@ export interface Progress {
   message: string;
   courses: CourseProgress[];
   milestones: Milestone[];
+  scope: SupporterScope | null;
 }
 
 export interface Supporter {
@@ -201,6 +202,32 @@ export interface Supporter {
   token: string;
   created_at: string;
   active: boolean;
+  scope: SupporterScope;
+}
+
+/** course: only the picture per course | section: also each section's way of studying */
+export type SupporterScope = "course" | "section";
+
+export interface SupporterCheck {
+  id: number;
+  name: string;
+  scope: SupporterScope;
+}
+
+// --- first use and the start guide ---
+
+export interface StartState {
+  needs_done: boolean;
+  choice: "with_help" | "alone" | null;
+  step: number;
+  done: boolean;
+}
+
+export interface Practice {
+  title: string;
+  blocks: Block[];
+  glossary: GlossaryEntry[];
+  question: { prompt: string; options: string[]; hints: string[] };
 }
 
 // --- eClass and "Σήμερα" ---
@@ -230,6 +257,8 @@ export interface Today {
   before: { course_id: number; course_name: string; unit_id: number; unit_title: string; section_id: number | null; minutes: number | null } | null;
   after: { course_id: number; course_name: string; class_date: string; when: string; predicted: UnitChoice | null; units: UnitChoice[] } | null;
   new_material: { document_id: number; course_name: string; title: string; added_on: string }[];
+  start: StartState;
+  supporter_checks: SupporterCheck[];
 }
 
 export interface ConfirmResult {
@@ -248,4 +277,33 @@ export interface Plan {
   with_material: number;
   next: { section_id: number; text: string } | null;
   simulated_eclass: boolean;
+}
+
+// --- «Κοινότητα» (demo only) ---
+
+export interface ForumPost {
+  id: number;
+  pseudonym: string;
+  text: string;
+  kind: "post" | "reply" | "milestone";
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+  own: boolean;
+  replies: ForumPost[];
+}
+
+export interface ForumMilestone {
+  key: string;
+  text: string;
+  share_text: string;
+}
+
+export interface ForumReviewPost {
+  id: number;
+  pseudonym: string;
+  text: string;
+  kind: "post" | "reply" | "milestone";
+  reports: number;
+  created_at: string;
+  parent_text: string | null;
 }

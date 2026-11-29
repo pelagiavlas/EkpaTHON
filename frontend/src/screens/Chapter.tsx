@@ -45,7 +45,6 @@ export function ChapterScreen() {
                   <span className="card-body">
                     <span className="card-title">{sectionLabel(s)}</span>
                     <LevelSteps level={s.level} compact />
-                    {s.has_proposal && <span className="badge">Έχεις πρόταση</span>}
                   </span>
                   <ChevronRight aria-hidden="true" />
                 </Link>

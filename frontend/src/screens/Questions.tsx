@@ -7,16 +7,16 @@ import {
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { EasyBlocks, blockSpeech, visibleBlocks } from "../components/Blocks";
-import { ConceptList, LEVELS, Loading, Notice, Pictogram } from "../components/common";
-import { MilestoneNotes, OriginalText, SectionProposal } from "../components/Support";
+import { ConceptList, Loading, Notice, Pictogram } from "../components/common";
+import { MilestoneNotes, OriginalText } from "../components/Support";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
 import type {
-  AnswerResult, Concept, Hint, Milestone, Note, Option, PickResult, Proposal, Question, Questions, Study, Support,
+  AnswerResult, Concept, Hint, Milestone, Note, Option, PickResult, Question, Questions, Study,
 } from "../types";
 import { useLoad } from "../useLoad";
 
-type Phase = "intro" | "menu" | "keypoints" | "own" | "question" | "proposal" | "strategy" | "done";
+type Phase = "intro" | "menu" | "keypoints" | "own" | "question" | "strategy" | "done";
 
 export function QuestionsScreen() {
   const { id } = useParams();
@@ -27,13 +27,11 @@ export function QuestionsScreen() {
 
 function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number }) {
   const navigate = useNavigate();
-  const { settings } = useSettings();
   const speech = useSpeech();
   const set = useLoad<Questions>(`/sections/${sectionId}/questions`);
   const study = useLoad<Study>(`/sections/${sectionId}/study`);
   const [phase, setPhase] = useState<Phase | null>(null);
   const [index, setIndex] = useState(0);
-  const [proposal, setProposal] = useState<Proposal | null>(null);
   const [showSection, setShowSection] = useState(false);
 
   const data = set.data && limit ? { ...set.data, questions: set.data.questions.slice(0, limit) } : set.data;
@@ -54,14 +52,7 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
     }
   };
 
-  const nextQuestion = (result: AnswerResult) => {
-    if (result.proposal) {
-      setProposal(result.proposal);
-      setPhase("proposal");
-      return;
-    }
-    advance();
-  };
+  const nextQuestion = (_result: AnswerResult) => advance();
 
   const back = `/sections/${sectionId}`;
   const level = data?.level ?? 1;
@@ -98,7 +89,7 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
       onPick={(p) => (p === "exam" ? navigate(`/sections/${sectionId}/exam`) : setPhase(p))} />;
   }
   if (phase === "keypoints") {
-    return <KeyPoints sectionId={sectionId} back={() => setPhase("menu")} onDone={(r) => r.proposal ? (setProposal(r.proposal), setPhase("proposal")) : setPhase("menu")} />;
+    return <KeyPoints sectionId={sectionId} back={() => setPhase("menu")} onDone={() => setPhase("menu")} />;
   }
   if (phase === "own") {
     return <OwnQuestion sectionId={sectionId} back={() => setPhase("menu")} />;
@@ -108,9 +99,9 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
     const strategy = data.last_strategy;
     return (
       <Screen title="Πριν τις ερωτήσεις" back={back}
-        listen={[{ text: `Την προηγούμενη φορά σε βοήθησε: ${strategy.label}. Θες να το χρησιμοποιήσεις και τώρα;` }]}>
+        listen={[{ text: `Την προηγούμενη φορά σε βοήθησε: ${strategy.label}. Θες να το χρησιμοποιήσεις και αυτή τη φορά;` }]}>
         <p className="lead">Την προηγούμενη φορά σε βοήθησε: <strong>{strategy.label}</strong>.</p>
-        <p>Θες να το χρησιμοποιήσεις και τώρα; Μπορείς να γυρίσεις στην ενότητα με το «Πίσω».</p>
+        <p>Θες να το χρησιμοποιήσεις και αυτή τη φορά; Μπορείς να γυρίσεις στην ενότητα με το «Πίσω».</p>
         <div className="actions">
           <button type="button" className="btn btn-primary" onClick={() => setPhase(data.questions.length ? "question" : "done")}>
             <ChevronRight aria-hidden="true" />
@@ -123,16 +114,6 @@ function QuestionsFlow({ sectionId, limit }: { sectionId: string; limit?: number
             </button>
           )}
         </div>
-      </Screen>
-    );
-  }
-
-  if (phase === "proposal" && proposal) {
-    const support: Support = { section_id: data.section_id, level, level_name: LEVELS[level].name, proposal, new_milestones: [] };
-    return (
-      <Screen title="Μια πρόταση" back={back} autoRead={settings.autoRead} listen={[{ text: proposal.message }]}>
-        <SectionProposal support={support} onDone={() => (level >= 4 ? setPhase("menu") : advance())} />
-        <p>Αν πεις ναι, η αλλαγή ισχύει την επόμενη φορά που θα ανοίξεις την ενότητα.</p>
       </Screen>
     );
   }
@@ -487,8 +468,8 @@ function Level4Menu({ sectionId, back, hasQuestions, onPick }: {
       : []),
   ];
   return (
-    <Screen title="Τι κράτησες;" back={back} listen={[{ text: `Τι κράτησες; Διάλεξε: ${choices.map((c) => c.label).join(". ")}.` }]}>
-      <p>Διάλεξε τι θέλεις να κάνεις με αυτή την ενότητα.</p>
+    <Screen title="Τι κράτησες;" back={back} listen={[{ text: `Τι κράτησες; Οι επιλογές είναι: ${choices.map((c) => c.label).join(". ")}.` }]}>
+      <p>Τι θέλεις να κάνεις με αυτή την ενότητα;</p>
       <div className="choices" role="group" aria-label="Τι θέλεις να κάνεις;" data-section={sectionId}>
         {choices.map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" className="btn btn-choice" onClick={() => onPick(key)}>

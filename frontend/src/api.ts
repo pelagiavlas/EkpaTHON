@@ -7,7 +7,7 @@ export class ApiError extends Error {
 }
 
 const OFFLINE = "Η εφαρμογή δεν απαντά. Έλεγξε ότι τρέχει ο server και δοκίμασε ξανά.";
-const GENERIC = "Κάτι δεν πήγε καλά. Δοκίμασε ξανά.";
+const GENERIC = "Κάτι δεν πήγε καλά. Θες να δοκιμάσεις ξανά;";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;

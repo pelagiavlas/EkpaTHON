@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
-  Accessibility, Check, ChevronRight, Contrast, Footprints, Type, UserRound, Volume2, type LucideIcon,
+  Accessibility, Check, ChevronRight, ClipboardCheck, Compass, Contrast, Footprints, Type, UserRound, Volume2, type LucideIcon,
 } from "lucide-react";
 import { Screen } from "../components/Screen";
+import { useFeatures } from "../features";
 import { Notice } from "../components/common";
 import { useSettings } from "../settings";
 import { useSpeech } from "../speech";
@@ -15,15 +16,18 @@ const MENU: { to: string; label: string; icon: LucideIcon }[] = [
   { to: "/settings/sound", label: "Ανάγνωση φωναχτά", icon: Volume2 },
   { to: "/settings/motion", label: "Κίνηση", icon: Footprints },
   { to: "/settings/supporter", label: "Υποστηρικτής", icon: UserRound },
+  { to: "/start", label: "Οδηγός για να ξεκινήσεις", icon: Compass },
   { to: "/accessibility", label: "Δήλωση προσβασιμότητας", icon: Accessibility },
 ];
 
 export function SettingsHome() {
+  const features = useFeatures();
+  const menu = features.review ? [...MENU, { to: "/review", label: "Έλεγχος περιεχομένου (για ελεγκτές)", icon: ClipboardCheck }] : MENU;
   return (
     <Screen title="Ρυθμίσεις" back="/">
       <p>Διάλεξε τι θέλεις να αλλάξεις. Οι αλλαγές γίνονται αμέσως.</p>
       <ul className="cards">
-        {MENU.map(({ to, label, icon: Icon }) => (
+        {menu.map(({ to, label, icon: Icon }) => (
           <li key={to}>
             <Link className="card card-link" to={to}>
               <Icon aria-hidden="true" className="course-icon" />
@@ -40,7 +44,7 @@ export function SettingsHome() {
 }
 
 /** A group of options where one is chosen (native radios: keyboard and screen readers work as expected). */
-function OptionGroup<T extends string | number | boolean>({ legend, name, value, options, onChange }: {
+export function OptionGroup<T extends string | number | boolean>({ legend, name, value, options, onChange }: {
   legend: string;
   name: string;
   value: T;
@@ -92,9 +96,18 @@ const onOff = [
 ];
 
 export function SettingsText() {
-  const { settings, change, status } = useSaved();
   return (
     <Screen title="Γράμματα και διάστιχο" back="/settings">
+      <TextSettingsFields />
+    </Screen>
+  );
+}
+
+/** Letter size and line spacing. Also used in the start guide. */
+export function TextSettingsFields() {
+  const { settings, change, status } = useSaved();
+  return (
+    <>
       <OptionGroup legend="Μέγεθος γραμμάτων" name="font" value={settings.fontScale} onChange={(v) => change({ fontScale: v })}
         options={[
           { value: 1, label: "Κανονικά" },
@@ -110,7 +123,7 @@ export function SettingsText() {
         ]} />
       <p className="preview">Δείγμα: Ρωτάς λίγους ανθρώπους. Αυτοί λέγονται δείγμα. Από αυτούς βγαίνουν συμπεράσματα για όλους.</p>
       {status}
-    </Screen>
+    </>
   );
 }
 
@@ -143,7 +156,7 @@ export function SettingsSound() {
   return (
     <Screen title="Ανάγνωση φωναχτά" back="/settings">
       {!speech.supported && (
-        <Notice tone="calm"><p>Αυτός ο browser δεν μπορεί να διαβάσει φωναχτά. Δοκίμασε Chrome, Edge ή Safari.</p></Notice>
+        <Notice tone="calm"><p>Αυτός ο browser δεν μπορεί να διαβάσει φωναχτά. Θες να δοκιμάσεις Chrome, Edge ή Safari;</p></Notice>
       )}
       {speech.supported && !speech.hasGreek && (
         <Notice tone="calm">

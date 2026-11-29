@@ -4,7 +4,7 @@ import { BookOpen, Check, ChevronRight, Circle, CircleCheck, FileText, Pencil, T
 import { useClock } from "../demo";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
-import { LEVELS, LevelSteps, Loading, Notice } from "../components/common";
+import { Loading, Notice } from "../components/common";
 import type { Chapter, Course, Plan } from "../types";
 import { useLoad } from "../useLoad";
 
@@ -22,10 +22,10 @@ export function CourseScreen() {
       {c && (
         <>
           {c.from_eclass && <TeachingPlan courseId={c.id} />}
-          <p>Κάθε ενότητα έχει τον δικό της τρόπο μελέτης. Όλες ξεκινούν «Με πολλή υποστήριξη».</p>
+          <p>Κάθε ενότητα έχει τον δικό της τρόπο μελέτης. Όλες ξεκινούν «Με πολλή υποστήριξη» και αλλάζουν μόνες τους, ένα βήμα τη φορά, όσο τα καταφέρνεις.</p>
           <section aria-labelledby="chapters-title">
             <h2 id="chapters-title">Κεφάλαια</h2>
-            {chapters.data?.length === 0 && <p>Δεν έχεις ανεβάσει ακόμα κεφάλαιο. Ανέβασε το PDF του μαθήματος.</p>}
+            {chapters.data?.length === 0 && <p>Δεν έχεις ανεβάσει ακόμα κεφάλαιο. Θες να ανεβάσεις το PDF του μαθήματος;</p>}
             <ul className="cards">
               {chapters.data?.map((ch) => (
                 <li key={ch.id}>
@@ -34,7 +34,6 @@ export function CourseScreen() {
                     <span className="card-body">
                       <span className="card-title">{ch.title}</span>
                       <span>{ch.sections.length} ενότητες</span>
-                      {ch.sections.some((s) => s.has_proposal) && <span className="badge">Έχεις πρόταση</span>}
                     </span>
                     <ChevronRight aria-hidden="true" />
                   </Link>
@@ -55,25 +54,6 @@ export function CourseScreen() {
         </>
       )}
     </Screen>
-  );
-}
-
-export function LevelChoice({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  return (
-    <fieldset className="field">
-      <legend>Διάλεξε τρόπο μελέτης</legend>
-      <div className="radio-cards">
-        {[1, 2, 3, 4].map((n) => (
-          <label key={n} className={`radio-card ${value === n ? "is-on" : ""}`}>
-            <input type="radio" name="level" value={n} checked={value === n} onChange={() => onChange(n)} />
-            <span>
-              <LevelSteps level={n} compact />
-              <span className="level-desc">{LEVELS[n].description}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 

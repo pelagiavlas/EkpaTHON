@@ -1304,9 +1304,11 @@ h3 > svg {
   color: var(--muted);
   font-size: 0.95rem;
 }
-/* Four items must fit on a phone, also with large letters (WCAG 1.4.10 reflow). */
+/* Four items (five in demo, with «Κοινότητα») must fit on a phone, also with large letters (WCAG 1.4.10 reflow). */
 .bottomnav {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .bottomnav a {
   font-size: 0.8rem;
@@ -1336,4 +1338,223 @@ h1,
 h2 {
   overflow-wrap: anywhere;
   hyphens: auto;
+}
+
+/* ---- review and reports ---- */
+
+.report-btn {
+  margin-top: 0.75rem;
+}
+.side-by-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 56rem) {
+  .side-by-side {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+h4 {
+  font-size: 1.05rem;
+  margin: 0.5rem 0;
+}
+.simple-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0 1rem;
+}
+.simple-table th,
+.simple-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border-soft);
+  overflow-wrap: anywhere;
+}
+
+/* ---- «Δεν ξέρω αυτή τη λέξη» ---- */
+
+.word-picker p {
+  line-height: 2.6;
+}
+.word-btn {
+  display: inline-block;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0.15rem 0.1rem;
+  padding: 0.2rem 0.5rem;
+  border: 2px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.word-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.word-card .actions {
+  margin: 0.5rem 0 0;
+}
+
+/* ---- «Μίλα με κάποιον» ---- */
+
+.topbar-inner {
+  flex-wrap: wrap;
+}
+/* In the top bar it is a quiet, secondary button: always there, never alarming. */
+.topbar .help-now {
+  text-decoration: none;
+  border-color: var(--border-soft);
+  color: var(--muted);
+  font-weight: 550;
+}
+.topbar .help-now:hover {
+  border-color: var(--border);
+  text-decoration: underline;
+}
+/* A support screen, not an emergency screen: calm colours, no red. */
+.help-options {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.help-option {
+  border: 2px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: var(--surface);
+}
+.help-option h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+}
+.help-option h2 svg {
+  color: var(--primary);
+}
+.help-service {
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.help-note {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.help-emergency {
+  margin-top: 2rem;
+}
+.help-emergency p {
+  margin: 0;
+}
+.link-note {
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+a.btn {
+  text-decoration: none;
+}
+select {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Narrow screens (phones, or large letters): the top bar scrolls away with the page
+   instead of covering it, and its buttons are more compact. The buttons keep their place
+   at the top of every screen. */
+@media (max-width: 40rem) {
+  .topbar {
+    position: static;
+  }
+  .topbar-inner {
+    gap: 0.4rem;
+    padding: 0.4rem 0.75rem;
+  }
+  .topbar .btn {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.7rem;
+    font-size: 0.95rem;
+  }
+  html {
+    scroll-padding-top: 1rem;
+  }
+}
+.btn:has(.link-note) {
+  flex-wrap: wrap;
+}
+.link-note {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+/* ---- «Κοινότητα» (demo only) ---- */
+
+.forum-list,
+.forum-replies {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.forum-post {
+  border: 2px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: var(--surface);
+}
+.forum-milestone {
+  border-color: var(--success);
+}
+.forum-author {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.forum-kind {
+  font-weight: 500;
+}
+.forum-date {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0.1rem 0 0.5rem;
+}
+.forum-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.forum-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.forum-status svg {
+  flex: none;
+}
+.forum-replies {
+  border-left: 4px solid var(--border-soft);
+  padding-left: 0.9rem;
+  margin: 0.75rem 0;
+}
+.forum-replies article {
+  padding: 0.5rem 0;
+}
+.field-hint {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0.25rem 0;
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0.6rem 0.25rem;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 650;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
 }

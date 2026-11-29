@@ -166,7 +166,7 @@ function ExamQuestion({ questionId, prompt, last, onNext, onMilestones }: {
               <button type="button" className="btn btn-primary" onClick={() => selfCheck(true)}>Ναι, είναι κοντά</button>
               <button type="button" className="btn" onClick={() => selfCheck(false)}>Όχι ακόμα</button>
             </div>
-          ) : (
+          ) : result.done && (
             <div className="actions">
               <button type="button" className="btn btn-primary" onClick={onNext}>
                 <ChevronRight aria-hidden="true" />

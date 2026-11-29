@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { CircleCheck, Flag, Hand, Info, TrendingDown } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { BookA, CircleCheck, Flag, Hand, Info, TrendingDown } from "lucide-react";
 import { Screen } from "../components/Screen";
 import { ConceptList, CourseIcon, LEVELS, LevelSteps, Loading, Notice } from "../components/common";
 import { useSettings } from "../settings";
@@ -138,7 +138,7 @@ function CourseCard({ course }: { course: CourseProgress }) {
           <ConceptList concepts={course.concepts} />
         </>
       )}
-      <h3>Τρόπος μελέτης σε κάθε ενότητα</h3>
+      {course.chapters.length > 0 && <h3>Τρόπος μελέτης σε κάθε ενότητα</h3>}
       {course.chapters.map((ch) => (
         <div key={ch.title} className="chapter-levels">
           <p className="chapter-title">{ch.title}</p>
@@ -184,6 +184,11 @@ function ProgressBody({ data, impersonal = false }: { data: Progress; impersonal
     <>
       {data.simulated && <SimulatedBanner />}
       <p className="lead">{data.message}</p>
+      {!impersonal && (
+        <p>
+          <Link className="text-link" to="/words"><BookA aria-hidden="true" /> Οι λέξεις μου</Link>
+        </p>
+      )}
       <p>
         {impersonal
           ? "Κάθε εικονίδιο χεριού = μία υπόδειξη ανά ερώτηση. Λιγότερα εικονίδια σημαίνουν λιγότερη βοήθεια."
@@ -229,14 +234,19 @@ export function ProgressScreen() {
   );
 }
 
-/** What a supporter sees, only with the student's consent: levels and help per course. */
+/** What a supporter sees, only with the student's consent and only as much as the student chose. */
 export function SharedProgress() {
   const { token } = useParams();
   const { data, error } = useLoad<Progress>(`/shared/${token}`);
   return (
     <Screen title="Κοινή πρόοδος" hideNav>
-      <p>Αυτή η σελίδα δείχνει μόνο την πρόοδο ανά μάθημα. Δεν δείχνει απαντήσεις.</p>
-      <p>Το άτομο που σας έδωσε τον σύνδεσμο μπορεί να σταματήσει την πρόσβαση όποτε θέλει.</p>
+      <p>
+        {data?.scope === "section"
+          ? "Αυτή η σελίδα δείχνει πόση βοήθεια χρειάζεται σε κάθε μάθημα και τον τρόπο μελέτης σε κάθε ενότητα."
+          : "Αυτή η σελίδα δείχνει μόνο πόση βοήθεια χρειάζεται σε κάθε μάθημα."}
+        {" "}Δεν δείχνει απαντήσεις.
+      </p>
+      <p>Το άτομο που σου έδωσε τον σύνδεσμο μπορεί να σταματήσει την πρόσβαση όποτε θέλει.</p>
       {error && <Notice tone="calm" live>{error}</Notice>}
       {!data && !error && <Loading />}
       {data && <ProgressBody data={data} impersonal />}

@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useFeatures } from "../features";
 import {
-  BookOpen, CalendarClock, Check, CircleCheck, CircleHelp, Clock, FilePlus2, Info, ListChecks, Sun, X, type LucideIcon,
+  BookOpen, CalendarClock, Check, ChevronRight, CircleCheck, CircleHelp, Clock, FilePlus2, Info, LifeBuoy, ListChecks, Sun,
+  UserRound, Users, X, type LucideIcon,
 } from "lucide-react";
 import { api, errorText } from "../api";
 import { Screen } from "../components/Screen";
 import { Loading, Notice } from "../components/common";
 import { useClock, type Moment } from "../demo";
 import { useSettings } from "../settings";
-import type { ConfirmResult, Today } from "../types";
+import type { ConfirmResult, StartState, Supporter, SupporterCheck, Today } from "../types";
 import { useLoad } from "../useLoad";
 
 const dateFmt = new Intl.DateTimeFormat("el-GR", { weekday: "long", day: "numeric", month: "long" });
@@ -19,6 +21,7 @@ export function TodayScreen() {
   const clock = useClock();
   const { settings } = useSettings();
   const { data, error, reload } = useLoad<Today>(`/today?${clock.query}`);
+  const features = useFeatures();
 
   const listen = data ? speechFor(data) : undefined;
 
@@ -36,10 +39,23 @@ export function TodayScreen() {
           )}
           {data.demo && <DemoClock value={clock.moment} onChange={clock.setMoment} />}
 
+          <StartCard start={data.start} onSaved={reload} />
+          <SupporterChecks checks={data.supporter_checks} onSaved={reload} />
           <NextClassCard data={data} />
           <BeforeCard data={data} />
           <AfterCard data={data} query={clock.query} onSaved={reload} />
           <NewMaterialCard data={data} />
+          {features.help_now && (
+            <Card id="card-help" icon={LifeBuoy} title="Μίλα με κάποιον">
+              <p>Θες να μιλήσεις με κάποιον για το διάβασμα, τη σχολή ή για το πώς νιώθεις;</p>
+              <div className="actions">
+                <Link className="btn" to="/help-now">
+                  <LifeBuoy aria-hidden="true" />
+                  Δες με ποιον μπορείς να μιλήσεις
+                </Link>
+              </div>
+            </Card>
+          )}
 
           {!data.next_class && !data.before && !data.after && data.new_material.length === 0 && (
             <p className="lead">Για σήμερα δεν υπάρχει κάτι καινούργιο. Μπορείς να συνεχίσεις από τα μαθήματά σου όποτε θέλεις.</p>
@@ -59,7 +75,11 @@ function speechFor(d: Today) {
   const c = d.next_class;
   if (c) parts.push({ text: `Επόμενο μάθημα: ${c.course_name}, ${c.is_today ? "σήμερα" : c.weekday}, ${c.start} μέχρι ${c.end}, ${c.room}.` });
   if (d.before) parts.push({ text: `Σήμερα προβλέπεται η ενότητα ${d.before.unit_title}.` });
-  if (d.after) parts.push({ text: `${d.after.when} κάνατε την ενότητα ${d.after.predicted?.title ?? ""};` });
+  if (d.after) {
+    parts.push({ text: d.after.predicted
+      ? `${d.after.when} στο μάθημα «${d.after.course_name}» έγινε η ενότητα ${d.after.predicted.title};`
+      : `Ποια ενότητα έγινε ${d.after.when.toLowerCase()} στο μάθημα «${d.after.course_name}»;` });
+  }
   if (d.new_material.length) parts.push({ text: `Νέο υλικό: ${d.new_material.map((m) => m.title).join(", ")}.` });
   return parts;
 }
@@ -89,6 +109,126 @@ function DemoClock({ value, onChange }: { value: Moment; onChange: (m: Moment) =
         </button>
       </div>
     </div>
+  );
+}
+
+/** First use: a card, never a blocking screen. Answered once; the guide stays in Settings. */
+function StartCard({ start, onSaved }: { start: StartState; onSaved: () => void }) {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const answer = async (choice: "with_help" | "alone") => {
+    try {
+      await api.post<StartState>("/start", { choice });
+      if (choice === "with_help") {
+        navigate("/start");
+        return;
+      }
+      setMessage("Εντάξει. Αν τον χρειαστείς, ο οδηγός είναι στις Ρυθμίσεις.");
+      onSaved();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  const close = async () => {
+    await api.put<StartState>("/start/step", { step: start.step, done: true }).catch(() => undefined);
+    setMessage("Εντάξει. Αν τον χρειαστείς, ο οδηγός είναι στις Ρυθμίσεις.");
+    onSaved();
+  };
+
+  if (message) return <Notice icon={Info} live><p>{message}</p></Notice>;
+  if (start.choice === null) {
+    return (
+      <Card id="card-start" icon={Users} title="Για να ξεκινήσεις">
+        <p>Θέλεις κάποιος να σε βοηθήσει να ξεκινήσεις;</p>
+        <p>Για παράδειγμα, ένας γονιός, ένας φίλος ή ένας εθελοντής.</p>
+        {error && <Notice tone="error" live>{error}</Notice>}
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={() => answer("with_help")}>
+            <Users aria-hidden="true" />
+            Ναι
+          </button>
+          <button type="button" className="btn" onClick={() => answer("alone")}>
+            Όχι, θα ξεκινήσω χωρίς βοήθεια
+          </button>
+        </div>
+      </Card>
+    );
+  }
+  if (start.choice === "with_help" && !start.done) {
+    return (
+      <Card id="card-start" icon={Users} title="Ο οδηγός για να ξεκινήσεις">
+        <p>Είσαι στο βήμα {start.step} από 4. Θες να συνεχίσεις;</p>
+        <div className="actions">
+          <button type="button" className="btn btn-primary" onClick={() => navigate("/start")}>
+            <ChevronRight aria-hidden="true" />
+            Συνέχισε τον οδηγό
+          </button>
+          <button type="button" className="btn" onClick={close}>
+            <X aria-hidden="true" />
+            Δεν τον χρειάζομαι πια
+          </button>
+        </div>
+      </Card>
+    );
+  }
+  return null;
+}
+
+/** Help fades, and so does the supporter's view: every 4 weeks «...να βλέπει λιγότερα;» */
+function SupporterChecks({ checks, onSaved }: { checks: SupporterCheck[]; onSaved: () => void }) {
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const act = async (c: SupporterCheck, action: "course" | "stop" | "keep") => {
+    try {
+      if (action === "course") await api.put<Supporter>(`/supporters/${c.id}/scope`, { scope: "course" });
+      if (action === "stop") await api.del(`/supporters/${c.id}`);
+      if (action === "keep") await api.post<Supporter>(`/supporters/${c.id}/keep`);
+      setMessage({
+        course: `Έγινε. Τώρα το άτομο «${c.name}» βλέπει μόνο πόση βοήθεια χρειάζεσαι σε κάθε μάθημα.`,
+        stop: `Έγινε. Η πρόσβαση για «${c.name}» σταμάτησε.`,
+        keep: "Εντάξει. Δεν αλλάζει τίποτα. Θα σε ξαναρωτήσουμε σε 4 εβδομάδες.",
+      }[action]);
+      setError(null);
+      onSaved();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  return (
+    <>
+      {message && <Notice tone="success" icon={CircleCheck} live><p>{message}</p></Notice>}
+      {checks.map((c) => (
+        <Card key={c.id} id={`card-supporter-${c.id}`} icon={UserRound} title="Ο υποστηρικτής σου">
+          <p>Θέλεις ο υποστηρικτής σου να βλέπει λιγότερα;</p>
+          <p>
+            Τώρα το άτομο «{c.name}» βλέπει {c.scope === "section"
+              ? "τον τρόπο μελέτης σε κάθε ενότητα και πόση βοήθεια χρειάζεσαι σε κάθε μάθημα."
+              : "πόση βοήθεια χρειάζεσαι σε κάθε μάθημα."}
+          </p>
+          {error && <Notice tone="error" live>{error}</Notice>}
+          <div className="actions">
+            {c.scope === "section" && (
+              <button type="button" className="btn" onClick={() => act(c, "course")}>
+                Μόνο ανά μάθημα
+              </button>
+            )}
+            <button type="button" className="btn" onClick={() => act(c, "stop")}>
+              <X aria-hidden="true" />
+              Σταμάτα την πρόσβαση
+            </button>
+            <button type="button" className="btn" onClick={() => act(c, "keep")}>
+              <Check aria-hidden="true" />
+              Όχι, άφησέ το
+            </button>
+          </div>
+        </Card>
+      ))}
+    </>
   );
 }
 
@@ -188,8 +328,8 @@ function AfterCard({ data, query, onSaved }: { data: Today; query: string; onSav
   if (!a) return null;
 
   const question = a.predicted
-    ? <>{a.when} κάνατε την ενότητα <strong>{a.predicted.title}</strong> στο μάθημα «{a.course_name}»;</>
-    : <>Ποια ενότητα κάνατε {a.when.toLowerCase()} στο μάθημα «{a.course_name}»;</>;
+    ? <>{a.when} στο μάθημα «{a.course_name}» έγινε η ενότητα <strong>{a.predicted.title}</strong>;</>
+    : <>Ποια ενότητα έγινε {a.when.toLowerCase()} στο μάθημα «{a.course_name}»;</>;
 
   return (
     <Card id="card-after" icon={ListChecks} title="Μετά το μάθημα">
@@ -211,7 +351,7 @@ function AfterCard({ data, query, onSaved }: { data: Today; query: string; onSav
       ) : (
         <>
           <fieldset className="field">
-            <legend>Ποια ενότητα κάνατε;</legend>
+            <legend>Ποια ενότητα έγινε;</legend>
             <div className="radio-cards">
               {a.units.map((u) => (
                 <label key={u.unit_id} className={`radio-card ${unit === u.unit_id ? "is-on" : ""}`}>

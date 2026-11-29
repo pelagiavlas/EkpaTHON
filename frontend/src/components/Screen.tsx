@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, ChartColumn, Settings as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useFeatures } from "../features";
+import { ArrowLeft, BookOpen, ChartColumn, LifeBuoy, MessagesSquare, Settings as SettingsIcon, Square, Sun, Volume2 } from "lucide-react";
 import { useSpeech, type SpeechPart } from "../speech";
 
 interface ScreenProps {
@@ -20,6 +21,7 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const speech = useSpeech();
+  const features = useFeatures();
   const parts = listen ?? [{ text: title }];
 
   useEffect(() => {
@@ -44,6 +46,12 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
             </button>
           ) : (
             <span className="topbar-spacer" />
+          )}
+          {features.help_now && (
+            <Link className="btn btn-quiet help-now" to="/help-now">
+              <LifeBuoy aria-hidden="true" />
+              <span>Μίλα με κάποιον</span>
+            </Link>
           )}
           {speech.enabled && (
             <button
@@ -78,6 +86,12 @@ export function Screen({ title, back, listen, autoRead = false, hideNav = false,
             <ChartColumn aria-hidden="true" />
             <span>Πρόοδος</span>
           </NavLink>
+          {features.community && (
+            <NavLink to="/community">
+              <MessagesSquare aria-hidden="true" />
+              <span>Κοινότητα</span>
+            </NavLink>
+          )}
           <NavLink to="/settings">
             <SettingsIcon aria-hidden="true" />
             <span>Ρυθμίσεις</span>

@@ -16,7 +16,7 @@ export function deviceDefaults(): Settings {
     highContrast: media("(prefers-contrast: more)") || media("(forced-colors: active)"),
     reducedMotion: media("(prefers-reduced-motion: reduce)"),
     readAloud: true,
-    autoRead: true,
+    autoRead: false,
     voiceRate: 0.9,
     onboarded: false,
   };
