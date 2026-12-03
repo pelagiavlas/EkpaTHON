@@ -8,12 +8,13 @@ export class ApiError extends Error {
 
 const OFFLINE = "Η εφαρμογή δεν απαντά. Έλεγξε ότι τρέχει ο server και δοκίμασε ξανά.";
 const GENERIC = "Κάτι δεν πήγε καλά. Θες να δοκιμάσεις ξανά;";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     const isForm = body instanceof FormData;
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers: body && !isForm ? { "Content-Type": "application/json" } : undefined,
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),

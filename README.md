@@ -48,6 +48,24 @@ cd backend;  .venv\Scripts\python run.py        # API στο :8000
 cd frontend; npm run dev                         # εφαρμογή στο http://localhost:5173
 ```
 
+### Δημοσίευση frontend στο Netlify
+
+Το repository περιλαμβάνει `netlify.toml`: το Netlify χτίζει το frontend με
+`npm run build`, δημοσιεύει το `frontend/dist` και υποστηρίζει τα routes της
+εφαρμογής. Η εφαρμογή χρειάζεται ξεχωριστό hosting για το FastAPI backend· το
+Netlify φιλοξενεί εδώ μόνο το frontend.
+
+1. Κάντε import το repository στο Netlify και επιλέξτε το branch που θέλετε να
+   δημοσιεύετε. Οι ρυθμίσεις build βρίσκονται ήδη στο `netlify.toml`.
+2. Στις μεταβλητές περιβάλλοντος του Netlify, ορίστε
+   `VITE_API_BASE_URL=https://<backend-domain>/api`.
+3. Στο περιβάλλον του backend, ορίστε
+   `CORS_ORIGINS=https://<site-name>.netlify.app` (και το custom domain, αν
+   χρησιμοποιείται). Χωρίστε πολλαπλά origins με κόμμα.
+
+Το `VITE_API_BASE_URL` έχει προεπιλογή `/api`, για τοπική ανάπτυξη μέσω του
+Vite proxy. Μετά από αλλαγή της τιμής στο Netlify απαιτείται νέο deploy.
+
 ---
 
 ## Σενάριο demo (3 λεπτά)
